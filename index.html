@@ -95,9 +95,10 @@
   .mapCtl.row { position: absolute; left: 0; bottom: 0; z-index: 5; }
   #bPanoFs { position: absolute; top: 10px; right: 10px; z-index: 6; width: 40px; height: 40px; border: 0; border-radius: 4px;
              background: rgba(20,22,30,.72); color: #fff; font-size: 18px; cursor: pointer; }
-  #bPanoDrive, #bPanoLay { position: absolute; right: 10px; z-index: 6; width: 40px; height: 40px; border: 0; border-radius: 4px;
+  #bPanoDrive, #bPanoLay, #bPanoShot { position: absolute; right: 10px; z-index: 6; width: 40px; height: 40px; border: 0; border-radius: 4px;
              background: rgba(20,22,30,.72); color: #fff; font-size: 18px; cursor: pointer; padding: 0; }
-  #bPanoDrive { top: 58px; } #bPanoLay { top: 106px; }
+  #bPanoDrive { top: 58px; } #bPanoShot { top: 106px; } #bPanoLay { top: 154px; }
+  body.shooting #panoWrap > button { visibility: hidden; }
   #bPanoDrive.on { background: #1a73e8; }
   #panoWrap:fullscreen #bPanoLay { display: none; }
   #panoWrap:fullscreen { right: 0; }
@@ -176,7 +177,7 @@
 </div>
 
 <div id="app">
-  <div id="panoWrap"><div id="pano"></div><button id="bPanoFs" title="로드뷰 전체화면 / 원래대로">⛶</button><button id="bPanoDrive" title="자동 전진 출발/정지">▶</button><button id="bPanoLay" title="배치 바꾸기">⇆</button></div>
+  <div id="panoWrap"><div id="pano"></div><button id="bPanoFs" title="로드뷰 전체화면 / 원래대로">⛶</button><button id="bPanoDrive" title="자동 전진 출발/정지">▶</button><button id="bPanoShot" title="지금 화면 캡처 (C)">📷</button><button id="bPanoLay" title="배치 바꾸기">⇆</button></div>
   <div id="hud"><span class="chip" id="chipDrive">⏸ 정지</span><span class="chip" id="chipVisit">-</span></div>
   <div id="toast"><span class="chip" id="toastMsg"></span></div>
   <div id="splitter" title="끌어서 로드뷰와 지도 넓이 조절 (두 번 클릭하면 원래대로)"></div>
@@ -730,10 +731,10 @@ async function capture() {
   const country = cleanName($('countryIn').value);
   const d = new Date(), when = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   let frame;
-  $('hud').style.visibility = 'hidden'; $('toast').style.display = 'none';
+  $('hud').style.visibility = 'hidden'; $('toast').style.display = 'none'; document.body.classList.add('shooting');
   try { frame = await grabTabFrame(); }
-  catch (err) { $('hud').style.visibility = ''; if (err.name === 'NotAllowedError' || err.name === 'AbortError') toast('캡처를 취소했습니다'); else alert('캡처하지 못했습니다: ' + err.message); return; }
-  $('hud').style.visibility = '';
+  catch (err) { $('hud').style.visibility = ''; document.body.classList.remove('shooting'); if (err.name === 'NotAllowedError' || err.name === 'AbortError') toast('캡처를 취소했습니다'); else alert('캡처하지 못했습니다: ' + err.message); return; }
+  $('hud').style.visibility = ''; document.body.classList.remove('shooting');
   const addr = await addrP;
   const placeTxt = [country, cleanName(addr).slice(0, 80)].filter(Boolean).join(', ');
   const memo = await askMemo();
@@ -787,7 +788,8 @@ async function capture() {
   if (wasDriving) startDrive();
 }
 $('bShot').onclick = capture;
-if (!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia)) $('bShot').style.display = 'none';
+$('bPanoShot').onclick = capture;
+if (!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia)) { $('bShot').style.display = 'none'; $('bPanoShot').style.display = 'none'; $('bPanoLay').style.top = '106px'; }
 
 // 국가명(수기 입력) — 이 크롬에 기억됨. 캡처 파일 이름 맨 앞에 "국가명, " 으로 붙음
 $('countryIn').value = lsGet('kvt_country') ?? '대한민국';
