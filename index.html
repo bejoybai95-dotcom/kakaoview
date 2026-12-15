@@ -1267,9 +1267,23 @@ function fitViewSegs() {
   if (!viewSegs.length) return;
   const b = new kakao.maps.LatLngBounds(); viewSegs.forEach(g => g.pts.forEach(p => b.extend(LL(p[0], p[1])))); map.setBounds(b);
 }
+// 🗑 지도에 보이는 노선 지우기: 파란 편집 노선 + 보라색 불러온 노선. 저장 목록(💾)과 GPX 파일은 그대로
+function clearMapRoutes() {
+  const blue = routePts().length, purple = viewSegs.length;
+  if (!blue && !purple) { toast('지도에 지울 노선이 없습니다'); return; }
+  const what = [blue ? '· 파란 노선 (지금 편집 중)' : '', purple ? `· 보라색 노선 ${purple}개 (불러온 것)` : ''].filter(Boolean).join('\n');
+  if (!confirm(`지도에 보이는 노선을 지울까요?\n${what}\n\n💾 저장한 노선 목록과 GPX 파일은 지워지지 않습니다.`)) return;
+  if (rf) setRouteFollow(false);
+  if (blue) { curRoute = null; $('rName').value = ''; setRoutePath([]); }
+  if (purple) setViewSegs([]);
+  toast('🗑 지도의 노선을 지웠습니다');
+}
 function pickViewSeg(i) {
   const g = viewSegs[i]; if (!g) return;
-  if (!confirm(`'${g.name}' 노선을 편집·따라가기 칸으로 가져올까요?\n(지금 그리던 노선은 이 노선으로 바뀝니다. 보라색 선들은 그대로 남습니다)`)) return;
+  if (!confirm(`'${g.name}' 노선을 편집·따라가기 칸으로 가져올까요?\n(지금 그리던 노선은 이 노선으로 바뀝니다. 보라색 선들은 그대로 남습니다)\n\n취소를 누르면 이 선만 지울지 묻습니다.`)) {
+    if (confirm(`'${g.name}' 보라색 선만 지도에서 지울까요?`)) { setViewSegs(viewSegs.filter((x, k) => k !== i)); toast(`'${g.name}' 선을 지웠습니다`); }
+    return;
+  }
   curRoute = null; $('rName').value = cleanName(g.name); setRoutePath(g.pts); fitRoute(); $('routeBox').open = true;
   toast(`✏️ '${g.name}' 가져옴: ${g.pts.length}점 · ${fmtLen(pathLen(g.pts))}`);
 }
@@ -1428,7 +1442,8 @@ function initMapControls() {
   const box2 = document.createElement('div'); box2.className = 'mapCtl row';
   const bD = mkBtn('✏️', '노선 그리기 켜기/끄기', () => setDrawing(!drawing));
   const bU = mkBtn('↶', '노선 마지막 점 지우기', undoPoint);
-  box2.append(bD, bU);
+  const bX = mkBtn('🗑', '지도에 보이는 노선 지우기 (저장한 노선·GPX 파일은 그대로)', clearMapRoutes);
+  box2.append(bD, bU, bX);
   const cross = document.createElement('div'); cross.id = 'mapCross';   // 지도 가운데 + 표시
   wrap.append(box, box2, cross);
   mapCtl = { bFs, bMe, bSv, bGo, bD, bU };
