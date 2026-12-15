@@ -95,6 +95,11 @@
   .mapCtl.row { position: absolute; left: 0; bottom: 0; z-index: 5; }
   #bPanoFs { position: absolute; top: 10px; right: 10px; z-index: 6; width: 40px; height: 40px; border: 0; border-radius: 4px;
              background: rgba(20,22,30,.72); color: #fff; font-size: 18px; cursor: pointer; }
+  #bPanoDrive, #bPanoLay { position: absolute; right: 10px; z-index: 6; width: 40px; height: 40px; border: 0; border-radius: 4px;
+             background: rgba(20,22,30,.72); color: #fff; font-size: 18px; cursor: pointer; padding: 0; }
+  #bPanoDrive { top: 58px; } #bPanoLay { top: 106px; }
+  #bPanoDrive.on { background: #1a73e8; }
+  #panoWrap:fullscreen #bPanoLay { display: none; }
   #panoWrap:fullscreen { right: 0; }
   #mapWrap:fullscreen { background: #fff; }
   .rvArrow { width: 30px; height: 30px; pointer-events: none; transform-origin: 50% 50%; }
@@ -171,7 +176,7 @@
 </div>
 
 <div id="app">
-  <div id="panoWrap"><div id="pano"></div><button id="bPanoFs" title="로드뷰 전체화면 / 원래대로">⛶</button></div>
+  <div id="panoWrap"><div id="pano"></div><button id="bPanoFs" title="로드뷰 전체화면 / 원래대로">⛶</button><button id="bPanoDrive" title="자동 전진 출발/정지">▶</button><button id="bPanoLay" title="배치 바꾸기">⇆</button></div>
   <div id="hud"><span class="chip" id="chipDrive">⏸ 정지</span><span class="chip" id="chipVisit">-</span></div>
   <div id="toast"><span class="chip" id="toastMsg"></span></div>
   <div id="splitter" title="끌어서 로드뷰와 지도 넓이 조절 (두 번 클릭하면 원래대로)"></div>
@@ -576,6 +581,7 @@ function showDrive() {
   const on = !!driveTimer;
   $('bDrive').classList.toggle('on', on);
   $('bDrive').textContent = on ? '⏸ 정지' : '▶ 자동 전진';
+  $('bPanoDrive').textContent = on ? '⏸' : '▶'; $('bPanoDrive').classList.toggle('on', on);
   $('speed').textContent = (interval / 1000).toFixed(1) + '초';
   $('chipDrive').textContent = on ? `${rf ? '🚲 노선 따라' : '▶ 자동 전진'} · ${(interval / 1000).toFixed(1)}초마다` : (rf ? '🚲 노선 따라 · 정지' : '⏸ 정지');
 }
@@ -588,6 +594,7 @@ function setSpeed(d) {
   showDrive();
 }
 $('bDrive').onclick = toggleDrive;
+$('bPanoDrive').onclick = toggleDrive;
 $('bFast').onclick = () => setSpeed(-SPEED_STEP);
 $('bSlow').onclick = () => setSpeed(SPEED_STEP);
 document.addEventListener('keydown', e => {
@@ -869,11 +876,13 @@ function applyLayout() {
   const st = m === 'stack' || (m === 'auto' && autoStack.matches);
   document.body.classList.toggle('stack', st);
   $('bLayout').textContent = st ? '⇆' : '⇅';
+  $('bPanoLay').textContent = st ? '⇆' : '⇅';
   $('bLayout').title = st ? '좌우 배치로 바꾸기' : '위아래 배치로 바꾸기';
   applySizes();
   relayoutSoon();
 }
 autoStack.addEventListener('change', applyLayout);
+$('bPanoLay').onclick = () => $('bLayout').click();
 $('bLayout').onclick = () => { lsSet('kvt_layout', isStack() ? 'side' : 'stack'); applyLayout(); toast(isStack() ? '⇅ 위아래 배치' : '⇆ 좌우 배치'); };
 applyLayout();
 (() => {
