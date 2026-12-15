@@ -254,6 +254,14 @@
           <input type="file" id="gpxIn" accept=".gpx,application/gpx+xml,application/xml,text/xml" hidden>
           <input type="file" id="gpxMergeIn" accept=".gpx,application/gpx+xml,application/xml,text/xml" multiple hidden>
         </div>
+        <div class="row">
+          <button id="bBndIn" title="GPX 안의 노선을 하나하나 따로, 이름표와 함께 지도에 겹쳐 봅니다 (공원 경계 등)">🗺 경계 GPX 겹쳐 보기</button>
+          <button id="bBndClr">✖ 경계 지우기</button>
+          <label style="align-self:center"><input type="checkbox" id="oBndLbl" checked> 이름표</label>
+          <select id="bndSel" style="max-width:220px;display:none"><option value="">공원으로 이동…</option></select>
+          <input type="file" id="bndIn" accept=".gpx,application/gpx+xml,application/xml,text/xml" hidden>
+        </div>
+        <div class="keys">🗺 경계 GPX: 노선(trk)마다 따로 그려 이름표를 붙입니다. 경계를 누르면 그 공원의 설명(면적 등)이 나옵니다.</div>
         <div class="keys">✏️ 그리기를 켜고 지도를 누르면 점이 끝에 찍힙니다. 흰 동그라미 점은 끌어서 옮기고, 누르면 그 점을 지웁니다. (PC: 점 위 오른쪽 클릭 = 바로 지우기)</div>
         <div id="rList"></div>
       </details>
@@ -1242,6 +1250,70 @@ $('gpxIn').onchange = async ev => {
     setRoutePath(a); fitRoute(); $('routeBox').open = true;
     toast(`📂 GPX 불러옴: ${a.length}점 · ${fmtLen(pathLen(a))} (저장하려면 💾)`);
   } catch (err) { alert('GPX를 읽지 못했습니다: ' + err.message); }
+};
+
+// 🗺 경계 GPX 겹쳐 보기: trk마다 따로(닫힌 선은 면으로) 그리고 이름표를 붙임. 원래 노선은 건드리지 않음
+let bndItems = [];
+function clearBnd() {
+  bndItems.forEach(it => { it.shapes.forEach(g => g.setMap(null)); if (it.label) it.label.setMap(null); });
+  bndItems = []; const sel = $('bndSel'); sel.innerHTML = '<option value="">공원으로 이동…</option>'; sel.style.display = 'none';
+  if (infoOv) infoOv.setMap(null);
+}
+function bndInfo(it, pos) {
+  if (!infoOv) infoOv = new kakao.maps.CustomOverlay({ clickable: true, xAnchor: 0.5, yAnchor: 1.15, zIndex: 100 });
+  const box = document.createElement('div');
+  box.style.cssText = 'background:#fff;border:1px solid #888;border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.45;max-width:280px;box-shadow:0 2px 6px rgba(0,0,0,.3)';
+  const b = document.createElement('b'); b.textContent = it.name; box.appendChild(b);
+  if (it.desc) it.desc.split(' / ').forEach(t => { const d = document.createElement('div'); d.textContent = t; box.appendChild(d); });
+  const x = document.createElement('div'); x.textContent = '✕ 닫기'; x.style.cssText = 'margin-top:4px;color:#1a73e8;cursor:pointer;text-align:right';
+  x.onclick = () => infoOv.setMap(null); box.appendChild(x);
+  infoOv.setContent(box); infoOv.setPosition(pos); infoOv.setMap(map);
+}
+$('bBndIn').onclick = () => $('bndIn').click();
+$('bBndClr').onclick = () => { clearBnd(); toast('경계를 지웠습니다'); };
+$('oBndLbl').onchange = () => bndItems.forEach(it => it.label && it.label.setMap($('oBndLbl').checked ? map : null));
+$('bndSel').onchange = ev => { const it = bndItems[+ev.target.value]; if (!it) return; fitBoundsOf(it.pts); bndInfo(it, it.at); };
+$('bndIn').onchange = async ev => {
+  const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
+  try {
+    const doc = new DOMParser().parseFromString(await f.text(), 'application/xml');
+    if (doc.getElementsByTagName('parsererror').length) throw new Error('GPX 형식이 아닙니다');
+    const own = (el, tag) => { const c = [...el.children].find(x => x.localName === tag); return c ? c.textContent.trim() : ''; };
+    const wpts = {}; [...doc.getElementsByTagName('wpt')].forEach(w => { const n = own(w, 'name'); if (n) wpts[n] = [+w.getAttribute('lat'), +w.getAttribute('lon')]; });
+    const groups = [...doc.getElementsByTagName('trk')].map(t => ({ el: t, segs: [...t.getElementsByTagName('trkseg')].map(sg => [...sg.getElementsByTagName('trkpt')]) }))
+      .concat([...doc.getElementsByTagName('rte')].map(t => ({ el: t, segs: [[...t.getElementsByTagName('rtept')]] })));
+    clearBnd();
+    const colors = ['#e8590c', '#2b8a3e', '#1971c2', '#c2255c', '#5f3dc4', '#0b7285', '#e67700'];
+    groups.forEach((g, gi) => {
+      const name = own(g.el, 'name') || `${f.name.replace(/\.gpx$/i, '')} ${gi + 1}`, desc = own(g.el, 'desc');
+      const col = colors[gi % colors.length], shapes = [], pts = [];
+      g.segs.forEach(sg => {
+        const a = sg.map(n => [+n.getAttribute('lat'), +n.getAttribute('lon')]).filter(p => isFinite(p[0]) && isFinite(p[1]));
+        if (a.length < 2) return; pts.push(...a);
+        const path = a.map(p => LL(p[0], p[1]));
+        const closed = a.length > 3 && dist(a[0][0], a[0][1], a[a.length - 1][0], a[a.length - 1][1]) < 1;
+        const shp = closed ? new kakao.maps.Polygon({ map, path, strokeColor: col, strokeWeight: 3, strokeOpacity: 0.95, fillColor: col, fillOpacity: 0.18, zIndex: 15 })
+                           : new kakao.maps.Polyline({ map, path, strokeColor: col, strokeWeight: 4, strokeOpacity: 0.95, zIndex: 15 });
+        shapes.push(shp);
+      });
+      if (!pts.length) return;
+      let at = wpts[name];
+      if (!at) { const la = pts.reduce((s2, p) => s2 + p[0], 0) / pts.length, lo = pts.reduce((s2, p) => s2 + p[1], 0) / pts.length; at = [la, lo]; }
+      const it = { name, desc, shapes, pts, at: LL(at[0], at[1]) };
+      const lb = document.createElement('div'); lb.textContent = name;
+      lb.style.cssText = `background:rgba(255,255,255,.88);border:1px solid ${col};color:#222;border-radius:4px;padding:1px 5px;font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer`;
+      lb.onclick = () => bndInfo(it, it.at);
+      it.label = new kakao.maps.CustomOverlay({ map: $('oBndLbl').checked ? map : null, content: lb, position: it.at, xAnchor: 0.5, yAnchor: 0.5, zIndex: 16, clickable: true });
+      shapes.forEach(shp => kakao.maps.event.addListener(shp, 'click', e => bndInfo(it, e.latLng)));
+      bndItems.push(it);
+    });
+    if (!bndItems.length) throw new Error('노선(좌표)이 들어 있지 않습니다');
+    const sel = $('bndSel'); bndItems.forEach((it, i) => { const o = document.createElement('option'); o.value = i; o.textContent = it.name; sel.appendChild(o); });
+    sel.style.display = '';
+    fitBoundsOf(bndItems.flatMap(it => [it.pts[0], it.pts[it.pts.length - 1]]));
+    $('routeBox').open = true;
+    toast(`🗺 경계 ${bndItems.length}개를 겹쳐 그렸습니다 (경계·이름표를 누르면 설명)`);
+  } catch (err) { alert('경계 GPX를 읽지 못했습니다: ' + err.message); }
 };
 // 노선 따라 로드뷰
 function sampleRoute(a, stepM) {
