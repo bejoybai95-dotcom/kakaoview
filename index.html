@@ -603,7 +603,7 @@ document.addEventListener('keydown', e => {
   if (e.key === ' ') { e.preventDefault(); toggleDrive(); }
   else if (e.key === 'Home') { e.preventDefault(); setSpeed(-SPEED_STEP); }
   else if (e.key === 'End') { e.preventDefault(); setSpeed(SPEED_STEP); }
-  else if ((e.key === 'c' || e.key === 'C' || e.key === 'ㅊ') && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); capture(); }
+  else if ((e.key === 'c' || e.key === 'C' || e.key === 'ㅊ') && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); $('bShot').click(); }
 }, true);
 
 let toastTimer;
@@ -638,7 +638,7 @@ function addShotMarker(sh) {
   el.onclick = ev => {
     ev.stopPropagation();
     const box = document.createElement('div');
-    box.innerHTML = `<b>📷 ${esc(sh.memo || sh.when)}</b>${sh.memo ? ' · ' + esc(sh.when) : ''}<br>${sh.addr ? esc(sh.addr) + '<br>' : ''}<small>${sh.lat.toFixed(6)}, ${sh.lng.toFixed(6)}</small><br><small>${esc(sh.file)}</small><br>`;
+    box.innerHTML = `<b>📷 ${esc(sh.memo || sh.when)}</b>${sh.memo ? ' · ' + esc(sh.when) : ''}<br>${sh.addr ? esc(sh.addr) + '<br>' : ''}<small>${sh.lat.toFixed(6)}, ${sh.lng.toFixed(6)}</small><br><small>${sh.phone ? '📱 폰에서 기록 (사진은 폰 갤러리)' : esc(sh.file)}</small><br>`;
     const go = document.createElement('a'); go.href = '#'; go.textContent = '이 장면으로 이동';
     go.onclick = e2 => { e2.preventDefault(); closeInfo(); pendingView = { pan: sh.heading || 0, tilt: sh.pitch || 0 }; teleport = true; afterStep = null;
       if (sh.pano) rv.setPanoId(sh.pano, LL(sh.lat, sh.lng)); else jumpTo(sh.lat, sh.lng, 50, 300); };
@@ -789,7 +789,27 @@ async function capture() {
 }
 $('bShot').onclick = capture;
 $('bPanoShot').onclick = capture;
-if (!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia)) { $('bShot').style.display = 'none'; $('bPanoShot').style.display = 'none'; $('bPanoLay').style.top = '106px'; }
+// 폰(화면 캡처 불가): 📷를 누르면 사진 없이 위치·주소·메모만 기록하고 지도에 📷 표시. 사진은 폰 캡처로.
+async function markSpot() {
+  if (!rvReady) return;
+  if ($('memoBox').style.display === 'flex') return;
+  const wasDriving = !!driveTimer; if (wasDriving) stopDrive();
+  const pos = rv.getPosition(), vp = rv.getViewpoint(), lat = pos.getLat(), lng = pos.getLng(), panoId = rv.getPanoId();
+  const country = cleanName($('countryIn').value);
+  const d = new Date(), when = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const addr = await regionName(lat, lng);
+  const placeTxt = [country, cleanName(addr).slice(0, 80)].filter(Boolean).join(', ');
+  const memo = await askMemo();
+  const file = (placeTxt ? placeTxt + ' ' : '') + `[${lat.toFixed(6)}, ${lng.toFixed(6)}]` + (memo ? ` ＜${memo}＞` : '');
+  const rec = { lat, lng, when, addr: placeTxt, memo, file, page: null, pano: panoId, heading: vp.pan, pitch: vp.tilt, inFolder: false, phone: true };
+  shots.push(rec); DB.setSetting('shots', shots).catch(console.error); addShotMarker(rec);
+  toast('📍 이 장소를 기록했어요 (지도에 📷) · 사진은 폰 캡처로 찍으세요');
+  if (wasDriving) startDrive();
+}
+if (!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia)) {
+  $('bShot').onclick = markSpot; $('bPanoShot').onclick = markSpot;
+  $('bShot').title = $('bPanoShot').title = '이 장소 기록 (사진은 폰 캡처로)';
+}
 
 // 국가명(수기 입력) — 이 크롬에 기억됨. 캡처 파일 이름 맨 앞에 "국가명, " 으로 붙음
 $('countryIn').value = lsGet('kvt_country') ?? '대한민국';
