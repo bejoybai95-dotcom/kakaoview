@@ -676,7 +676,7 @@ async function askConnect() {
   const h = await DB.getSetting('backupDir').catch(() => null);
   $('connectMsg').innerHTML = h
     ? `크롬을 새로 열어서 <b>'${esc(h.name)}'</b> 폴더에 다시 저장 허락이 필요합니다.<br>[폴더 연결하기] → 크롬 창에서 <b>[수정 허용]</b>을 누르세요. (가능하면 <b>'방문할 때마다 허용'</b>)`
-    : `백업 파일과 캡처 사진을 저장할 폴더를 한 번만 골라 주세요.<br>[폴더 연결하기] → 바탕화면의 <b>[카카오뷰서광풍앱]</b> 폴더 선택 → [수정 허용].<br>백업 파일(.json)은 그 폴더에, 캡처 사진은 그 안의 <b>[캡처화면]</b> 폴더에 저장됩니다.`;
+    : `백업 파일과 캡처 사진을 저장할 폴더를 한 번만 골라 주세요.<br>[폴더 연결하기] → 바탕화면의 <b>[카카오뷰서광풍앱]</b> 폴더 선택 → [수정 허용].<br>백업 파일(.json)은 그 폴더에, 캡처 사진은 그 안의 <b>[캡처화면]</b>, GPX는 <b>[gpx파일]</b> 폴더에 저장됩니다.`;
   $('connect').style.display = 'flex';
   return new Promise(done => {
     $('connectNo').onclick = () => { $('connect').style.display = 'none'; done(null); };
@@ -1042,11 +1042,29 @@ ${a.map(p => `    <trkpt lat="${p[0].toFixed(6)}" lon="${p[1].toFixed(6)}"></trk
   </trkseg></trk>
 </gpx>`;
 }
-$('bGpx').onclick = () => {
+// GPX 저장: 연결된 폴더(바탕화면 앱 폴더) 안의 'gpx파일' 폴더에. 폴더를 못 쓰면(폰 등) 다운로드.
+const GPX_DIR = 'gpx파일';
+$('bGpx').onclick = async () => {
   const a = routePts();
   if (a.length < 2) { toast('GPX로 받을 노선이 없습니다. 먼저 노선을 그려 주세요'); return; }
   const name = cleanName($('rName').value) || `노선 ${today()}`;
-  download(`${name}.gpx`, toGpx(name, a), 'application/gpx+xml');
+  const text = toGpx(name, a);
+  let dir = FS_OK ? await readyDir() : null;
+  if (FS_OK && !dir) dir = await askConnect();
+  if (dir) {
+    try {
+      const sub = await dir.getDirectoryHandle(GPX_DIR, { create: true });
+      let file = `${name}.gpx`;
+      for (let n = 2; n < 100; n++) {
+        try { await sub.getFileHandle(file); file = `${name} (${n}).gpx`; } catch (e) { break; }   // 같은 이름이 있으면 (2), (3) …
+      }
+      const fh = await sub.getFileHandle(file, { create: true });
+      const w = await fh.createWritable(); await w.write(new Blob([text], { type: 'application/gpx+xml' })); await w.close();
+      toast(`⬇️ GPX 저장: ${dir.name}\\${GPX_DIR} 폴더 · ${file} (${fmtLen(pathLen(a))})`);
+      return;
+    } catch (err) { alert('폴더에 저장하지 못해 다운로드 폴더에 저장합니다: ' + err.message); }
+  }
+  download(`${name}.gpx`, text, 'application/gpx+xml');
   toast(`⬇️ ${name}.gpx 다운로드 (${fmtLen(pathLen(a))})`);
 };
 $('bGpxIn').onclick = () => $('gpxIn').click();
