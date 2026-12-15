@@ -39,6 +39,14 @@
   #splitter:hover, #splitter.drag { background: rgba(26,115,232,.35); }
   body.resizing, body.resizing * { cursor: col-resize !important; user-select: none !important; }
   body.resizing #panoWrap, body.resizing #mapWrap { pointer-events: none; }
+  #pGrip { flex: 0 0 auto; height: 26px; display: flex; align-items: center; justify-content: center; gap: 8px; background: #e9edf3; border-top: 1px solid var(--line);
+           cursor: ns-resize; touch-action: none; user-select: none; }
+  #pGrip span { width: 46px; height: 5px; border-radius: 3px; background: #8f99a8; }
+  #pGrip em { font-style: normal; font-size: 11px; color: #667085; }
+  #pGrip.drag { background: #d6e4ff; }
+  #pGrip { position: relative; z-index: 3; }
+  #panel.sized { max-height: none !important; }
+  #panel.folded { display: none; }
   #panel { flex: 0 0 auto; max-height: 48%; overflow-y: auto; padding: 12px 14px 16px; border-top: 1px solid var(--line); }
 
   .drive { display: flex; flex-wrap: wrap; gap: 6px; align-items: stretch; margin-bottom: 8px; }
@@ -156,6 +164,8 @@
     #searchIn, .route input[type=text], .country input { font-size: 16px; }
   }
 
+  #mapWrap > #map { min-height: 0; }
+  body.stack #mapWrap { min-height: 120px; }
 </style>
 </head>
 <body>
@@ -207,6 +217,7 @@
       <div id="searchRes"></div>
     </div>
     <div id="mapWrap"><div id="map"></div></div>
+    <div id="pGrip" title="위아래로 끌어 크기 조절 · 한 번 누르면 접기/펴기"><span></span><em id="pGripTxt"></em></div>
     <div id="panel">
       <div class="drive">
         <button id="bDrive">▶ 자동 전진</button>
@@ -936,8 +947,52 @@ function applyLayout() {
   relayoutSoon();
 }
 autoStack.addEventListener('change', applyLayout);
+
 $('bPanoLay').onclick = () => $('bLayout').click();
 $('bLayout').onclick = () => { lsSet('kvt_layout', isStack() ? 'side' : 'stack'); applyLayout(); toast(isStack() ? '⇅ 위아래 배치' : '⇆ 좌우 배치'); };
+// ---------- 아래 설정 칸(국가명·자동 전진·노선 …) 크기: 손잡이를 끌어 조절, 한 번 누르면 접기/펴기 ----------
+(() => {
+  const g = $('pGrip'), pn = $('panel'), KEY = () => 'kvt_panel_' + (isStack() ? 's' : 'w');
+  const relay = () => { if (typeof relayoutSoon === 'function') relayoutSoon(); };
+  const maxH = () => Math.max(60, $('side').clientHeight - 140);   // 지도 칸이 최소 ~120px은 남도록
+  function apply() {
+    const v = lsGet(KEY());
+    pn.classList.remove('folded', 'sized'); pn.style.height = '';
+    if (v === 'fold') pn.classList.add('folded');
+    else if (v && +v > 0) { pn.classList.add('sized'); pn.style.height = Math.min(+v, maxH()) + 'px'; }
+    $('pGripTxt').textContent = v === 'fold' ? '▲ 펼치기' : '';
+    relay();
+  }
+  let y0 = 0, h0 = 0, moved = false, dragging = false;
+  g.addEventListener('pointerdown', e => {
+    e.preventDefault(); g.setPointerCapture(e.pointerId); dragging = true; moved = false;
+    y0 = e.clientY; h0 = pn.classList.contains('folded') ? 0 : pn.getBoundingClientRect().height;
+    g.classList.add('drag'); document.body.classList.add('resizing');
+  });
+  g.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    const dy = e.clientY - y0; if (Math.abs(dy) > 5) moved = true; if (!moved) return;
+    const h = Math.max(0, Math.min(maxH(), h0 - dy));   // 위로 끌면 커지고, 아래로 끌면 작아짐
+    if (h < 30) { pn.classList.add('folded'); }
+    else { pn.classList.remove('folded'); pn.classList.add('sized'); pn.style.height = h + 'px'; }
+    relay();
+  });
+  const end = e => {
+    if (!dragging) return; dragging = false; g.classList.remove('drag'); document.body.classList.remove('resizing');
+    if (!moved) {   // 눌렀다 뗌 → 접기/펴기
+      const v = lsGet(KEY());
+      if (v === 'fold') lsSet(KEY(), lsGet(KEY() + '_last') || ''); else { lsSet(KEY() + '_last', v || ''); lsSet(KEY(), 'fold'); }
+    } else if (pn.classList.contains('folded')) { lsSet(KEY() + '_last', String(Math.round(h0)) ); lsSet(KEY(), 'fold'); }
+    else lsSet(KEY(), String(Math.round(pn.getBoundingClientRect().height)));
+    apply();
+  };
+  g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end);
+  g.addEventListener('dblclick', () => { lsSet(KEY(), ''); apply(); toast('설정 칸 크기를 처음대로 되돌렸습니다'); });
+  autoStack.addEventListener('change', apply);
+  const ol = $('bLayout').onclick; $('bLayout').onclick = () => { ol(); apply(); };
+  window.addEventListener('resize', () => { clearTimeout(apply.t); apply.t = setTimeout(apply, 150); });
+  apply();
+})();
 applyLayout();
 (() => {
   const sp = $('splitter');
