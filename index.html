@@ -76,6 +76,9 @@
   .route button.go { background: #0f7b3e; color: #fff; border-color: #0f7b3e; }
   .route input[type=text] { flex: 1; min-width: 120px; padding: 7px 9px; border: 1px solid #c9d0db; border-radius: 7px; font: inherit; }
   #rLen { font-weight: 700; color: #1a73e8; }
+  #geList div { display: flex; align-items: center; gap: 6px; padding: 6px 4px; border-bottom: 1px solid #eef0f4; font-size: 13px; }
+  #geList div span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #geList button { padding: 4px 8px; font-size: 12px; }
   #rList div { display: flex; align-items: center; gap: 6px; padding: 6px 0; border-bottom: 1px solid #eef0f4; font-size: 13px; }
   #rList div span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   #rList button { padding: 4px 8px; font-size: 12px; }
@@ -265,6 +268,19 @@
         <div class="keys">🗺 경계 GPX: 노선(trk)마다 따로 그려 이름표를 붙입니다. 경계를 누르면 그 공원의 설명(면적 등)이 나옵니다.</div>
         <div class="keys">✏️ 그리기를 켜고 지도를 누르면 점이 끝에 찍힙니다. 흰 동그라미 점은 끌어서 옮기고, 누르면 그 점을 지웁니다. (PC: 점 위 오른쪽 클릭 = 바로 지우기)</div>
         <div id="rList"></div>
+      </details>
+      <details id="geBox">
+        <summary>🛠 GPX 편집 (경계·도형 점 추가·수정, 면적 다시 계산)</summary>
+        <div class="row">
+          <button id="geOpen">📂 편집할 GPX 열기</button>
+          <button id="geUndo" disabled>↶ 되돌리기</button>
+          <button id="geSave" class="go" disabled>💾 수정본 저장</button>
+          <button id="geClose" disabled>✖ 편집 끝</button>
+          <input type="file" id="geIn" accept=".gpx,application/gpx+xml,application/xml,text/xml" hidden>
+        </div>
+        <div id="geInfo" class="keys"></div>
+        <div id="geList"></div>
+        <div class="keys">도형을 고르면 주황색이 됩니다. <b>흰 점 끌기</b> = 옮기기 · <b>점 사이 작은 주황 점</b> 끌기(또는 누르기) = 그 자리에 점 추가 · <b>흰 점 누르기</b>(PC: 오른쪽 클릭) = 지우기. 닫힌 도형은 닫힌 채로 유지되고 경계 면적이 바로 다시 계산됩니다. 저장하면 이름·설명은 그대로, 설명의 '경계 ○○㎡'만 새 면적으로 바뀐 <b>"(수정)"</b> 파일이 생깁니다.</div>
       </details>
       <div class="stats">
         <div class="stat"><b id="sDist">0m</b><span>총 이동 거리</span></div>
@@ -1374,6 +1390,182 @@ $('bndIn').onchange = async ev => {
   } catch (err) { alert('경계 GPX를 읽지 못했습니다: ' + err.message); }
 };
 // 노선 따라 로드뷰
+// ---------- 🛠 GPX 편집 (경계·도형): 점 추가·옮기기·지우기, 도형 지우기, 경계 면적 다시 계산, 원래 형식(이름·설명) 그대로 수정본 저장 ----------
+const GE = { on: false, name: '', text: '', shapes: [], sel: -1, undo: [], last: '', saved: '', ov: [], area0: {}, desc0: {} };
+// 설명에 '경계 ○○㎡'가 있으면 그 값을 기준으로, 바뀐 비율만큼 고침(원래 자료의 계산 방식과 맞추려고)
+function geArea(ring) {   // ㎡, 지구 곡면 반영(구면 다각형)
+  if (ring.length < 3) return 0;
+  const R = 6378137, rd = Math.PI / 180; let s = 0;
+  for (let i = 0; i < ring.length; i++) { const [a1, o1] = ring[i], [a2, o2] = ring[(i + 1) % ring.length]; s += (o2 - o1) * rd * (2 + Math.sin(a1 * rd) + Math.sin(a2 * rd)); }
+  return Math.abs(s * R * R / 2);
+}
+const geFmt = n => Math.round(n).toLocaleString('ko-KR');
+const geOwn = (el, tag) => [...el.children].find(x => x.localName === tag);
+function geParse(text) {   // 도형 = trkseg 하나 또는 rte 하나. 닫힌 도형(처음=끝)은 끝점을 빼고 고리로 보관
+  const doc = new DOMParser().parseFromString(text, 'application/xml');
+  if (doc.getElementsByTagName('parsererror').length) throw new Error('GPX 형식이 아닙니다');
+  const out = [], pts = list => list.map(n => [+n.getAttribute('lat'), +n.getAttribute('lon')]).filter(p => isFinite(p[0]) && isFinite(p[1]));
+  [...doc.getElementsByTagName('trk')].forEach((t, ti) => {
+    const nm = (geOwn(t, 'name') || {}).textContent || `노선 ${ti + 1}`;
+    [...t.getElementsByTagName('trkseg')].forEach((sg, si) => out.push({ kind: 'trk', ti, si, tname: nm.trim(), pts: pts([...sg.getElementsByTagName('trkpt')]) }));
+  });
+  [...doc.getElementsByTagName('rte')].forEach((t, ti) => {
+    const nm = (geOwn(t, 'name') || {}).textContent || `경로 ${ti + 1}`;
+    out.push({ kind: 'rte', ti, si: 0, tname: nm.trim(), pts: pts([...t.getElementsByTagName('rtept')]) });
+  });
+  out.forEach(s => {
+    const a = s.pts, n = a.length;
+    s.closed = n > 3 && dist(a[0][0], a[0][1], a[n - 1][0], a[n - 1][1]) < 1;
+    if (s.closed) s.pts = a.slice(0, -1);
+    s.pts = s.pts.filter((p, k, arr) => k === 0 || p[0] !== arr[k - 1][0] || p[1] !== arr[k - 1][1]);   // 바로 겹친 같은 점은 하나로
+    if (s.closed && s.pts.length < 3) s.closed = false;
+  });
+  return out.filter(s => s.pts.length >= 1);
+}
+const geState = () => JSON.stringify(GE.shapes.map(s => [s.pts, !!s.del]));
+function geCommit() { const cur = geState(); if (cur !== GE.last) { GE.undo.push(GE.last); if (GE.undo.length > 200) GE.undo.shift(); GE.last = cur; } geList(); }
+function geUndo() {
+  if (!GE.undo.length) return;
+  const st = JSON.parse(GE.last = GE.undo.pop());
+  GE.shapes.forEach((s, i) => { s.pts = st[i][0]; s.del = st[i][1]; });
+  if (GE.sel >= 0 && GE.shapes[GE.sel].del) GE.sel = -1;
+  GE_draw(); geList(); toast('↶ 되돌렸습니다');
+}
+const geMin = s => (s.closed ? 3 : 2);
+function geMove(si, vi, la, lo) { GE.shapes[si].pts[vi] = [la, lo]; geCommit(); GE_draw(); }
+function geInsert(si, k, la, lo) { GE.shapes[si].pts.splice(k + 1, 0, [la, lo]); geCommit(); GE_draw(); }
+function geDel(si, vi) {
+  const s = GE.shapes[si];
+  if (s.pts.length <= geMin(s)) { toast(`점이 ${geMin(s)}개보다 적어질 수는 없습니다 (도형을 없애려면 목록에서 🗑)`); return; }
+  s.pts.splice(vi, 1); geCommit(); GE_draw(); toast('점을 지웠습니다 · ↶ 되돌리기 가능');
+}
+function geSelect(i) { GE.sel = i; GE_draw(); geList(); }
+function geDelShape(i) {
+  const s = GE.shapes[i];
+  if (!confirm(`도형 ${i + 1} (점 ${s.pts.length}개${s.closed ? ` · ${geFmt(geArea(s.pts))}㎡` : ''})을 지울까요?\n(↶ 되돌리기로 살릴 수 있습니다)`)) return;
+  s.del = true; if (GE.sel === i) GE.sel = -1; geCommit(); GE_draw();
+}
+function geShown(k, now) { const v0 = GE.desc0[k], a0 = GE.area0[k]; return v0 && a0 ? v0 * now / a0 : now; }
+function geTrkArea(kind, ti) { return GE.shapes.filter(s => !s.del && s.closed && s.kind === kind && s.ti === ti).reduce((a, s) => a + geArea(s.pts), 0); }
+function geList() {
+  const box = $('geList'); box.innerHTML = '';
+  $('geUndo').disabled = !GE.undo.length; $('geSave').disabled = !GE.on; $('geClose').disabled = !GE.on;
+  if (!GE.on) { $('geInfo').textContent = 'GPX를 열면 도형마다 목록이 나옵니다. 원본 파일은 바뀌지 않고 "(수정)" 파일로 따로 저장됩니다.'; return; }
+  const trks = [...new Set(GE.shapes.map(s => s.kind + ':' + s.ti))];
+  $('geInfo').innerHTML = `<b>${esc(GE.name)}.gpx</b>` + trks.map(k => {
+    const [kind, ti] = k.split(':'); const s0 = GE.shapes.find(s => s.kind === kind && s.ti === +ti);
+    const now = geTrkArea(kind, +ti), a0 = GE.area0[k], was = geShown(k, a0), cur = geShown(k, now);
+    return `<br>${esc(s0.tname)} · 경계 면적 <b>${geFmt(cur)}㎡</b>${Math.round(was) !== Math.round(cur) ? ` <small>(처음 ${geFmt(was)}㎡)</small>` : ''}`;
+  }).join('') + (geState() !== GE.saved ? ' <small style="color:#c4302b">· 저장 안 한 수정 있음</small>' : '');
+  GE.shapes.forEach((s, i) => {
+    if (s.del) return;
+    const row = document.createElement('div'); if (i === GE.sel) row.style.background = '#fff1e6';
+    const t = document.createElement('span');
+    t.textContent = `${i === GE.sel ? '✏️ ' : ''}도형 ${i + 1} · 점 ${s.pts.length}개 · ${s.closed ? geFmt(geArea(s.pts)) + '㎡' : '열린 선 ' + fmtLen(pathLen(s.pts))}`;
+    const b1 = document.createElement('button'); b1.textContent = i === GE.sel ? '편집 중' : '고르기'; b1.onclick = () => { geSelect(i); geFit([i]); };
+    const b2 = document.createElement('button'); b2.textContent = '🗑'; b2.title = '이 도형 지우기'; b2.onclick = () => geDelShape(i);
+    row.append(t, b1, b2); box.appendChild(row);
+  });
+}
+function geBuild() {   // 원래 파일을 다시 읽어, 도형 점만 바꾸고 지운 도형은 빼고, 설명의 '경계 ○○㎡'만 새 면적으로
+  const doc = new DOMParser().parseFromString(GE.text, 'application/xml'), ns = doc.documentElement.namespaceURI;
+  const trks = [...doc.getElementsByTagName('trk')], rtes = [...doc.getElementsByTagName('rte')];
+  const segOf = s => s.kind === 'trk' ? [...trks[s.ti].getElementsByTagName('trkseg')][s.si] : rtes[s.ti];
+  const targets = GE.shapes.map(segOf);
+  GE.shapes.forEach((s, i) => {
+    const el = targets[i]; if (!el) return;
+    if (s.del) { el.remove(); return; }
+    const tag = s.kind === 'trk' ? 'trkpt' : 'rtept';
+    [...el.children].filter(c => c.localName === tag).forEach(c => c.remove());
+    [...el.childNodes].filter(c => c.nodeType === 3).forEach(c => c.remove());
+    const ring = s.closed ? s.pts.concat([s.pts[0]]) : s.pts;
+    ring.forEach(p => { const e = doc.createElementNS(ns, tag); e.setAttribute('lat', p[0].toFixed(7)); e.setAttribute('lon', p[1].toFixed(7)); el.appendChild(doc.createTextNode('\n    ')); el.appendChild(e); });
+    el.appendChild(doc.createTextNode('\n  '));
+  });
+  const fixDesc = (el, area) => { const d = el && geOwn(el, 'desc'); if (d && /경계\s*[\d,.]+\s*㎡/.test(d.textContent)) d.textContent = d.textContent.replace(/경계\s*[\d,.]+\s*㎡/, `경계 ${geFmt(area)}㎡`); };
+  const live = [];   // [바뀌었나, 보여 줄 면적]
+  const doArea = (el, kind, ti) => { const k = kind + ':' + ti, now = geTrkArea(kind, ti), ch = Math.round(now) !== Math.round(GE.area0[k]); live.push([ch, geShown(k, now)]); if (ch && now > 0) fixDesc(el, geShown(k, now)); };
+  trks.forEach((t, ti) => { if (![...t.getElementsByTagName('trkseg')].length) { t.remove(); return; } doArea(t, 'trk', ti); });
+  rtes.forEach((t, ti) => { const s = GE.shapes.find(x => x.kind === 'rte' && x.ti === ti); if (!s || s.del) return; doArea(t, 'rte', ti); });
+  const md = geOwn(doc.documentElement, 'metadata');
+  if (md && live.length === 1 && live[0][0] && live[0][1] > 0) fixDesc(md, live[0][1]);
+  let xml = new XMLSerializer().serializeToString(doc);
+  if (!/^<\?xml/.test(xml)) xml = '<?xml version="1.0" encoding="UTF-8"?>\n' + xml;
+  return xml;
+}
+function geOpenText(name, text) {
+  const shapes = geParse(text);
+  if (!shapes.length) throw new Error('도형(좌표)이 들어 있지 않습니다');
+  if (typeof setDrawing === 'function' && drawing) setDrawing(false);
+  GE.on = true; GE.name = name; GE.text = text; GE.shapes = shapes; GE.sel = shapes.length === 1 ? 0 : -1; GE.undo = [];
+  GE.last = GE.saved = geState(); GE.area0 = {};
+  GE.desc0 = {};
+  const doc0 = new DOMParser().parseFromString(text, 'application/xml');
+  const els = { trk: [...doc0.getElementsByTagName('trk')], rte: [...doc0.getElementsByTagName('rte')] };
+  shapes.forEach(s => {
+    const k = s.kind + ':' + s.ti; if (GE.area0[k] != null) return;
+    GE.area0[k] = geTrkArea(s.kind, s.ti);
+    const d = els[s.kind][s.ti] && geOwn(els[s.kind][s.ti], 'desc'), m = d && d.textContent.match(/경계\s*([\d,.]+)\s*㎡/);
+    if (m && GE.area0[k] > 0) GE.desc0[k] = +m[1].replace(/,/g, '');
+  });
+  $('geBox').open = true; GE_draw(); geList(); geFit(shapes.map((s, i) => i));
+  toast(`🛠 '${name}' 편집 시작: 도형 ${shapes.length}개 · 도형을 누르면 주황색으로 바뀌며 점을 고칠 수 있습니다`);
+}
+$('geOpen').onclick = () => { if (GE.on && geState() !== GE.saved && !confirm('저장하지 않은 수정이 있습니다. 다른 파일을 열까요?')) return; $('geIn').click(); };
+$('geIn').onchange = async ev => {
+  const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
+  try { geOpenText(cleanName(f.name.replace(/\.gpx$/i, '')) || 'GPX', await f.text()); }
+  catch (err) { alert('GPX를 열지 못했습니다: ' + err.message); }
+};
+$('geUndo').onclick = geUndo;
+$('geSave').onclick = async () => {
+  if (!GE.on) return;
+  let xml; try { xml = geBuild(); } catch (err) { alert('수정본을 만들지 못했습니다: ' + err.message); return; }
+  const where = await saveGpxFile(`${GE.name} (수정)`, xml);
+  GE.saved = geState(); geList();
+  toast(`💾 GPX 수정본 저장: ${where}`);
+};
+$('geClose').onclick = () => {
+  if (GE.on && geState() !== GE.saved && !confirm('저장하지 않은 수정이 있습니다. 편집을 끝낼까요?')) return;
+  GE.on = false; GE.shapes = []; GE.sel = -1; GE.undo = []; GE_draw(); geList(); toast('GPX 편집을 끝냈습니다');
+};
+geList();
+let geImg = null;
+function GE_draw() {
+  GE.ov.forEach(o => o.setMap(null)); GE.ov = [];
+  if (!geImg) {
+    const c = (r, f, st, o) => new kakao.maps.MarkerImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${r * 2 + 4}" height="${r * 2 + 4}"><circle cx="${r + 2}" cy="${r + 2}" r="${r}" fill="${f}" fill-opacity="${o}" stroke="${st}" stroke-width="2.5"/></svg>`), new kakao.maps.Size(r * 2 + 4, r * 2 + 4), { offset: new kakao.maps.Point(r + 2, r + 2) });
+    geImg = { v: c(7, '#fff', '#e8590c', 1), m: c(5, '#e8590c', '#fff', 0.55) };
+  }
+  if (!GE.on) return;
+  GE.shapes.forEach((s, i) => {
+    if (s.del || !s.pts.length) return;
+    const sel = i === GE.sel, col = sel ? '#e8590c' : '#2b8a3e', path = s.pts.map(p => LL(p[0], p[1]));
+    const shp = s.closed
+      ? new kakao.maps.Polygon({ map, path, strokeColor: col, strokeWeight: sel ? 4 : 3, strokeOpacity: 0.95, fillColor: col, fillOpacity: sel ? 0.15 : 0.08, zIndex: sel ? 31 : 30 })
+      : new kakao.maps.Polyline({ map, path, strokeColor: col, strokeWeight: sel ? 5 : 4, strokeOpacity: 0.95, zIndex: sel ? 31 : 30 });
+    kakao.maps.event.addListener(shp, 'click', () => { if (GE.sel !== i) geSelect(i); });
+    GE.ov.push(shp);
+    if (!sel) return;
+    s.pts.forEach((p, vi) => {
+      const m = new kakao.maps.Marker({ map, position: LL(p[0], p[1]), image: geImg.v, draggable: true, zIndex: 41 });
+      kakao.maps.event.addListener(m, 'dragend', () => { const q = m.getPosition(); geMove(i, vi, q.getLat(), q.getLng()); });
+      kakao.maps.event.addListener(m, 'click', () => geDel(i, vi));
+      kakao.maps.event.addListener(m, 'rightclick', () => geDel(i, vi));
+      GE.ov.push(m);
+    });
+    const n = s.pts.length, segs = s.closed ? n : n - 1;
+    for (let k = 0; k < segs; k++) {
+      const a = s.pts[k], b = s.pts[(k + 1) % n];
+      const m = new kakao.maps.Marker({ map, position: LL((a[0] + b[0]) / 2, (a[1] + b[1]) / 2), image: geImg.m, draggable: true, zIndex: 40 });
+      kakao.maps.event.addListener(m, 'dragend', () => { const q = m.getPosition(); geInsert(i, k, q.getLat(), q.getLng()); });
+      kakao.maps.event.addListener(m, 'click', () => geInsert(i, k, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2));
+      GE.ov.push(m);
+    }
+  });
+}
+function geFit(idx) { const l = []; idx.forEach(i => GE.shapes[i] && !GE.shapes[i].del && l.push(...GE.shapes[i].pts)); fitBoundsOf(l); }
+
 function sampleRoute(a, stepM) {
   const out = [a[0]];
   for (let i = 1; i < a.length; i++) {
