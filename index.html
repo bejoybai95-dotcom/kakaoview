@@ -120,6 +120,7 @@
   .chip { padding: 6px 12px; border-radius: 999px; font-weight: 700; font-size: 13px; color: #fff; background: rgba(20,22,30,.78); box-shadow: 0 2px 8px rgba(0,0,0,.3); white-space: nowrap; }
   #chipVisit.new { background: rgba(22,128,61,.9); }
   #chipVisit.old { background: rgba(214,104,0,.95); }
+  #shareNow { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 2147483001; display: none; padding: 14px 22px; border: 0; border-radius: 26px; background: #1a73e8; color: #fff; font-size: 16px; font-weight: bold; box-shadow: 0 3px 12px rgba(0,0,0,.35); }
   #toast { position: absolute; bottom: 40px; left: calc((100% - var(--side)) / 2); width: max-content; max-width: calc(100% - var(--side) - 24px); transform: translateX(-50%); z-index: 5; display: none; text-align: center; }
   #toast .chip { background: rgba(180,35,24,.92); font-size: 14px; padding: 9px 16px; white-space: normal; display: inline-block; }
   /* 위아래 배치(body.stack): 핸드폰·세로 화면이면 자동, ⇅/⇆ 버튼으로 바꿀 수 있음 */
@@ -1062,8 +1063,35 @@ async function saveGpxFile(name, text) {
       return `${dir.name}\\${GPX_DIR} 폴더 · ${file}`;
     } catch (err) { alert('폴더에 저장하지 못해 다운로드 폴더에 저장합니다: ' + err.message); }
   }
+  if (!FS_OK && navigator.share) {   // 폰: 공유 창(텔레그램 저장한 메시지 등)으로 바로 보내기
+    const r = await shareGpx(name, text);
+    if (r) return r;
+  }
   download(`${name}.gpx`, text, 'application/gpx+xml');
   return `다운로드 폴더 · ${name}.gpx`;
+}
+// 폰 공유: .gpx를 못 보내는 폰이면 '이름.gpx.txt'로 보냄(받은 뒤 .txt만 지우면 GPX)
+function gpxShareFile(name, text) {
+  const ok = f => { try { return navigator.canShare && navigator.canShare({ files: [f] }); } catch (e) { return false; } };
+  let f = new File([text], `${name}.gpx`, { type: 'application/gpx+xml' });
+  if (ok(f)) return f;
+  f = new File([text], `${name}.gpx.txt`, { type: 'text/plain' });
+  return ok(f) ? f : null;
+}
+async function shareGpx(name, text) {
+  const f = gpxShareFile(name, text);
+  if (!f) return null;
+  try { await navigator.share({ files: [f], title: f.name }); return `공유 · ${f.name}`; }
+  catch (err) {
+    if (err.name === 'AbortError') return '공유 취소 (저장 안 함)';
+    if (err.name === 'NotAllowedError') {   // 파일 고르느라 시간이 지나 바로 못 띄움 → 버튼을 한 번 더 누르게
+      const b = $('shareNow'); b.style.display = 'block';
+      b.onclick = async () => { b.style.display = 'none'; try { await navigator.share({ files: [f], title: f.name }); toast(`📤 공유: ${f.name}`); } catch (e2) { if (e2.name !== 'AbortError') { download(`${name}.gpx`, text, 'application/gpx+xml'); toast(`⬇️ 다운로드 폴더 · ${name}.gpx`); } } };
+      setTimeout(() => { b.style.display = 'none'; }, 30000);
+      return '아래 📤 버튼을 누르면 공유 창이 뜹니다';
+    }
+    return null;
+  }
 }
 $('bGpx').onclick = async () => {
   const a = routePts();
@@ -1414,5 +1442,6 @@ $('bClear').onclick = async () => {
   await replaceAll([]); await loadData(); drawAllTrails(); updateStats();
 };
 </script>
+<button id="shareNow">📤 GPX 공유하기</button>
 </body>
 </html>
