@@ -105,6 +105,10 @@
   #mapWrap:fullscreen { background: #fff; }
   .rvArrow { width: 30px; height: 30px; pointer-events: none; transform-origin: 50% 50%; }
   .shotPin { width: 30px; height: 30px; border-radius: 50%; border: 2px solid #1a73e8; background: #fff; font-size: 15px; line-height: 26px; padding: 0; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+  .shotWrap { position: relative; width: 30px; height: 30px; }
+  .shotMemo { position: absolute; left: 34px; top: 50%; transform: translateY(-50%); max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+              padding: 3px 8px; border-radius: 12px; background: rgba(255,255,255,.95); border: 1px solid #1a73e8; color: #1d2433; font-size: 12px; font-weight: bold;
+              box-shadow: 0 1px 4px rgba(0,0,0,.3); cursor: pointer; }
   .meDot { width: 18px; height: 18px; border-radius: 50%; background: #1a73e8; border: 3px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.25), 0 1px 4px rgba(0,0,0,.4); padding: 0; cursor: pointer; }
   .infoBox { position: relative; background: #fff; border: 1px solid #c9d0db; border-radius: 8px; padding: 10px 28px 10px 12px; font: 13px/1.6 "Malgun Gothic", sans-serif;
              color: #1d2433; max-width: 260px; box-shadow: 0 4px 14px rgba(0,0,0,.2); white-space: normal; }
@@ -634,7 +638,9 @@ async function loadShots() {
 }
 function addShotMarker(sh) {
   const el = document.createElement('button'); el.className = 'shotPin'; el.textContent = '📷'; el.title = sh.memo || sh.when;
-  const m = new kakao.maps.CustomOverlay({ map, content: el, position: LL(sh.lat, sh.lng), clickable: true, zIndex: 40 });
+  const wrap = document.createElement('div'); wrap.className = 'shotWrap'; wrap.appendChild(el);
+  if (sh.memo) { const lb = document.createElement('span'); lb.className = 'shotMemo'; lb.textContent = sh.memo; lb.title = sh.memo; lb.onclick = e => el.onclick(e); wrap.appendChild(lb); }
+  const m = new kakao.maps.CustomOverlay({ map, content: wrap, position: LL(sh.lat, sh.lng), clickable: true, zIndex: 40 });
   el.onclick = ev => {
     ev.stopPropagation();
     const box = document.createElement('div');
