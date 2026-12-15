@@ -223,8 +223,10 @@
         <div class="row">
           <button id="bGpx">⬇️ GPX 받기</button>
           <button id="bGpxIn">📂 GPX 불러오기</button>
+          <button id="bGpxMerge" title="GPX 파일 여러 개를 선을 잇지 않고 한 파일로">🗂 GPX 합치기 (파일만)</button>
           <button id="bRFollow" class="go">▶ 노선 따라 로드뷰</button>
           <input type="file" id="gpxIn" accept=".gpx,application/gpx+xml,application/xml,text/xml" hidden>
+          <input type="file" id="gpxMergeIn" accept=".gpx,application/gpx+xml,application/xml,text/xml" multiple hidden>
         </div>
         <div class="keys">✏️ 그리기를 켜고 지도를 누르면 점이 끝에 찍힙니다. 흰 동그라미 점은 끌어서 옮기고, 누르면 그 점을 지웁니다. (PC: 점 위 오른쪽 클릭 = 바로 지우기)</div>
         <div id="rList"></div>
@@ -1044,11 +1046,8 @@ ${a.map(p => `    <trkpt lat="${p[0].toFixed(6)}" lon="${p[1].toFixed(6)}"></trk
 }
 // GPX 저장: 연결된 폴더(바탕화면 앱 폴더) 안의 'gpx파일' 폴더에. 폴더를 못 쓰면(폰 등) 다운로드.
 const GPX_DIR = 'gpx파일';
-$('bGpx').onclick = async () => {
-  const a = routePts();
-  if (a.length < 2) { toast('GPX로 받을 노선이 없습니다. 먼저 노선을 그려 주세요'); return; }
-  const name = cleanName($('rName').value) || `노선 ${today()}`;
-  const text = toGpx(name, a);
+// 폴더(gpx파일)에 저장, 안 되면 다운로드. 저장한 파일 이름을 돌려줌
+async function saveGpxFile(name, text) {
   let dir = FS_OK ? await readyDir() : null;
   if (FS_OK && !dir) dir = await askConnect();
   if (dir) {
@@ -1060,12 +1059,66 @@ $('bGpx').onclick = async () => {
       }
       const fh = await sub.getFileHandle(file, { create: true });
       const w = await fh.createWritable(); await w.write(new Blob([text], { type: 'application/gpx+xml' })); await w.close();
-      toast(`⬇️ GPX 저장: ${dir.name}\\${GPX_DIR} 폴더 · ${file} (${fmtLen(pathLen(a))})`);
-      return;
+      return `${dir.name}\\${GPX_DIR} 폴더 · ${file}`;
     } catch (err) { alert('폴더에 저장하지 못해 다운로드 폴더에 저장합니다: ' + err.message); }
   }
   download(`${name}.gpx`, text, 'application/gpx+xml');
-  toast(`⬇️ ${name}.gpx 다운로드 (${fmtLen(pathLen(a))})`);
+  return `다운로드 폴더 · ${name}.gpx`;
+}
+$('bGpx').onclick = async () => {
+  const a = routePts();
+  if (a.length < 2) { toast('GPX로 받을 노선이 없습니다. 먼저 노선을 그려 주세요'); return; }
+  const name = cleanName($('rName').value) || `노선 ${today()}`;
+  const where = await saveGpxFile(name, toGpx(name, a));
+  toast(`⬇️ GPX 저장: ${where} (${fmtLen(pathLen(a))})`);
+};
+// GPX 합치기: 여러 파일을 고르면, 선을 잇지 않고 각 노선을 따로따로(<trk> 여러 개) 담은 GPX 하나로 저장
+$('bGpxMerge').onclick = () => $('gpxMergeIn').click();
+$('gpxMergeIn').onchange = async ev => {
+  const files = [...ev.target.files]; ev.target.value = '';
+  if (files.length < 2) { if (files.length) toast('합칠 GPX 파일을 2개 이상 골라 주세요 (Ctrl을 누른 채 클릭)'); return; }
+  const e = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
+  const pt = (n, tag) => { const la = +n.getAttribute('lat'), lo = +n.getAttribute('lon'); return isFinite(la) && isFinite(lo) ? `    <${tag} lat="${la.toFixed(6)}" lon="${lo.toFixed(6)}"></${tag}>` : ''; };
+  const trks = [], names = []; let total = 0;
+  for (const f of files) {
+    try {
+      const doc = new DOMParser().parseFromString(await f.text(), 'application/xml');
+      if (doc.getElementsByTagName('parsererror').length) throw new Error('GPX 형식이 아닙니다');
+      const fname = f.name.replace(/\.gpx$/i, ''); names.push(fname);
+      const own = (el) => { const c = [...el.children].find(x => x.localName === 'name'); return c ? c.textContent.trim() : ''; };
+      const tracks = [...doc.getElementsByTagName('trk')], routes = [...doc.getElementsByTagName('rte')];
+      let got = 0;
+      tracks.forEach(t => {
+        const segs = [...t.getElementsByTagName('trkseg')].map(sg => [...sg.getElementsByTagName('trkpt')].map(n => pt(n, 'trkpt')).filter(Boolean)).filter(x => x.length);
+        if (!segs.length) return; got++; total += segs.reduce((s2, x) => s2 + x.length, 0);
+        trks.push(`  <trk><name>${e(own(t) || fname)}</name>
+${segs.map(x => `  <trkseg>
+${x.join('\n')}
+  </trkseg>`).join('\n')}
+  </trk>`);
+      });
+      routes.forEach(t => {
+        const ps = [...t.getElementsByTagName('rtept')].map(n => pt(n, 'trkpt')).filter(Boolean);
+        if (!ps.length) return; got++; total += ps.length;
+        trks.push(`  <trk><name>${e(own(t) || fname)}</name>
+  <trkseg>
+${ps.join('\n')}
+  </trkseg>
+  </trk>`);
+      });
+      if (!got) throw new Error('노선(좌표)이 들어 있지 않습니다');
+    } catch (err) { alert(`'${f.name}' 파일을 읽지 못해 빼고 합칩니다: ${err.message}`); }
+  }
+  if (trks.length < 2) { toast('합칠 노선이 2개 이상 있어야 합니다'); return; }
+  let name = cleanName('합친 노선 - ' + names.join(' + '));
+  if (name.length > 80) name = cleanName(`합친 노선 ${today()} (${names.length}개)`);
+  const text = `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="${e(document.title)}" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata><name>${e(name)}</name><time>${new Date().toISOString()}</time></metadata>
+${trks.join('\n')}
+</gpx>`;
+  const where = await saveGpxFile(name, text);
+  toast(`🗂 GPX ${trks.length}개 노선을 한 파일로: ${where} · 점 ${total}개 (서로 잇지 않음)`);
 };
 $('bGpxIn').onclick = () => $('gpxIn').click();
 $('gpxIn').onchange = async ev => {
