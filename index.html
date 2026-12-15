@@ -120,6 +120,19 @@
   .chip { padding: 6px 12px; border-radius: 999px; font-weight: 700; font-size: 13px; color: #fff; background: rgba(20,22,30,.78); box-shadow: 0 2px 8px rgba(0,0,0,.3); white-space: nowrap; }
   #chipVisit.new { background: rgba(22,128,61,.9); }
   #chipVisit.old { background: rgba(214,104,0,.95); }
+  #shotList { position: fixed; inset: 0; z-index: 2147483002; background: rgba(0,0,0,.45); display: none; align-items: center; justify-content: center; padding: 12px; }
+  #shotList .slBox { background: #fff; width: min(560px, 100%); max-height: 100%; display: flex; flex-direction: column; border-radius: 12px; padding: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.35); }
+  #shotList .slHead { display: flex; align-items: center; gap: 8px; font-size: 16px; margin-bottom: 8px; }
+  #shotList .slHead span { color: #667085; font-size: 13px; flex: 1; }
+  #slClose { border: 0; background: none; font-size: 26px; line-height: 1; cursor: pointer; color: #667085; }
+  #slSearch { width: 100%; box-sizing: border-box; padding: 9px 11px; border: 1px solid #c9d0db; border-radius: 8px; font: inherit; margin-bottom: 8px; }
+  #slItems { overflow-y: auto; flex: 1; min-height: 80px; }
+  .slItem { border: 1px solid #dde1e8; border-radius: 9px; padding: 9px 10px; margin-bottom: 8px; }
+  .slItem .t { font-weight: bold; } .slItem .s { color: #667085; font-size: 12px; word-break: break-all; }
+  .slItem .b { display: flex; gap: 6px; margin-top: 7px; flex-wrap: wrap; }
+  .slItem .b button { padding: 6px 10px; border: 1px solid #cfd5df; border-radius: 7px; background: #fff; cursor: pointer; font: inherit; font-size: 13px; }
+  .slItem .b button.del { color: #c4302b; border-color: #f0c4c2; }
+  .slNote { color: #667085; font-size: 12px; margin-top: 4px; }
   #shareNow { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 2147483001; display: none; padding: 14px 22px; border: 0; border-radius: 26px; background: #1a73e8; color: #fff; font-size: 16px; font-weight: bold; box-shadow: 0 3px 12px rgba(0,0,0,.35); }
   #toast { position: absolute; bottom: 40px; left: calc((100% - var(--side)) / 2); width: max-content; max-width: calc(100% - var(--side) - 24px); transform: translateX(-50%); z-index: 5; display: none; text-align: center; }
   #toast .chip { background: rgba(180,35,24,.92); font-size: 14px; padding: 9px 16px; white-space: normal; display: inline-block; }
@@ -242,6 +255,7 @@
         <summary>기록 보관 · 설정</summary>
         <div class="tools">
           <button id="bFit">🔍 지금까지 여행 전체 보기</button>
+          <button id="bShots">📋 캡처·기록 목록 (메모 고치기·지우기)</button>
           <button id="bBackup">💾 백업 파일로 저장 (.json)</button>
           <button id="bRestore">📂 백업 파일 불러오기</button>
           <button id="bDir">📁 백업 폴더 바꾸기</button>
@@ -249,13 +263,20 @@
           <button id="bKml">🗺️ 지나온 길 내보내기 (.kml, 구글 내 지도 등)</button>
           <button id="bKey">🔑 카카오 키 바꾸기</button>
           <button id="bClear" class="danger">🗑️ 모든 기록 지우기</button>
-          <input type="file" id="fileIn" accept=".json,application/json" hidden>
+          <input type="file" id="fileIn" accept=".json,.txt,application/json,text/plain" hidden>
         </div>
       </details>
     </div>
   </div>
 </div>
 
+<button id="shareNow">📤 GPX 공유하기</button>
+<div id="shotList"><div class="slBox">
+  <div class="slHead"><b>📋 캡처·기록 목록</b> <span id="slCount"></span><button id="slClose" title="닫기">×</button></div>
+  <input id="slSearch" type="search" placeholder="메모·주소·날짜로 찾기 (예: 강가, 일본, 2026-12)" autocomplete="off">
+  <div id="slItems"></div>
+  <div class="slNote">메모를 고쳐도 PC에 저장된 사진 파일 이름은 그대로입니다(지도·목록·앨범의 메모만 바뀜). 지워도 사진 파일은 지워지지 않습니다.</div>
+</div></div>
 <script>
 'use strict';
 // =====================================================================
@@ -846,10 +867,10 @@ img{max-width:100%;max-height:86vh;display:block;margin:0 auto;cursor:pointer} p
   const w = await fh.createWritable(); await w.write(html); await w.close();
 }
 async function writeAlbum(dir) {
-  const list = shots.filter(sh => sh.inFolder !== false).slice().reverse();
+  const list = shots.filter(sh => sh.inFolder !== false || sh.phone).slice().reverse();
   const cards = list.map(sh => `
   <figure>
-    <a href="${esc(gmapsPanoUrl(sh))}" target="_blank" title="카카오맵 로드뷰에서 이 장소 열기"><img src="${esc(encodeURIComponent(sh.file))}" loading="lazy" alt="${esc(sh.file)}"></a>
+    ${sh.phone ? `<a class="nophoto" href="${esc(gmapsPanoUrl(sh))}" target="_blank">📱 폰에서 기록한 장소<br><small>사진은 폰 갤러리에 있습니다</small></a>` : `<a href="${esc(gmapsPanoUrl(sh))}" target="_blank" title="카카오맵 로드뷰에서 이 장소 열기"><img src="${esc(encodeURIComponent(sh.file))}" loading="lazy" alt="${esc(sh.file)}"></a>`}
     <figcaption>${sh.memo ? '📝 <b>' + esc(sh.memo) + '</b><br>' : ''}<b>${esc(sh.addr || sh.when)}</b>${sh.addr ? ' · ' + esc(sh.when) : ''}<br>
       📍 ${sh.lat.toFixed(6)}, ${sh.lng.toFixed(6)}<br>
       <a href="${esc(gmapsPanoUrl(sh))}" target="_blank">카카오맵 로드뷰에서 열기 ↗</a> ·
@@ -863,6 +884,7 @@ async function writeAlbum(dir) {
  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px}
  figure{margin:0;background:#fff;border:1px solid #dde1e8;border-radius:10px;overflow:hidden}
  figure img{display:block;width:100%;cursor:pointer;transition:opacity .15s} figure img:hover{opacity:.85}
+ .nophoto{display:flex;flex-direction:column;align-items:center;justify-content:center;height:180px;background:#e8eef9;color:#1d2433;text-decoration:none;font-size:16px;text-align:center}
  figcaption{padding:10px 12px;font-size:13px} a{color:#1a73e8}
 </style></head><body>
 <h1>📷 로드뷰 캡처 앨범 (카카오뷰서광풍앱)</h1>
@@ -1071,13 +1093,14 @@ async function saveGpxFile(name, text) {
   return `다운로드 폴더 · ${name}.gpx`;
 }
 // 폰 공유: .gpx를 못 보내는 폰이면 '이름.gpx.txt'로 보냄(받은 뒤 .txt만 지우면 GPX)
-function gpxShareFile(name, text) {
+function shareableFile(fname, text, mime) {   // 폰이 그 종류를 못 보내면 '이름.확장자.txt'로
   const ok = f => { try { return navigator.canShare && navigator.canShare({ files: [f] }); } catch (e) { return false; } };
-  let f = new File([text], `${name}.gpx`, { type: 'application/gpx+xml' });
+  let f = new File([text], fname, { type: mime });
   if (ok(f)) return f;
-  f = new File([text], `${name}.gpx.txt`, { type: 'text/plain' });
+  f = new File([text], fname + '.txt', { type: 'text/plain' });
   return ok(f) ? f : null;
 }
+const gpxShareFile = (name, text) => shareableFile(`${name}.gpx`, text, 'application/gpx+xml');
 async function shareGpx(name, text) {
   const f = gpxShareFile(name, text);
   if (!f) return null;
@@ -1381,7 +1404,16 @@ async function pickDir() {
 const backupText = () => JSON.stringify({ app: 'kakaoview-travel-log', version: 2, points: pts, routes, shots });
 $('bBackup').onclick = async () => {
   const name = `kakaoview-travel-${today()}.json`;
-  if (!FS_OK) { download(name, backupText(), 'application/json'); return; }
+  if (!FS_OK) {   // 폰: 공유 창(텔레그램 저장한 메시지 등)으로 바로 보내기
+    if (navigator.share) {
+      const f = shareableFile(name, backupText(), 'application/json');
+      if (f) {
+        try { await navigator.share({ files: [f], title: f.name }); toast(`📤 백업 공유: ${f.name} (PC에서 📂 백업 파일 불러오기로 그대로 열림)`); return; }
+        catch (err) { if (err.name === 'AbortError') { toast('공유를 취소했습니다'); return; } }
+      }
+    }
+    download(name, backupText(), 'application/json'); return;
+  }
   try {
     const dir = (await readyDir()) || (await askConnect());
     if (!dir) return;
@@ -1405,11 +1437,58 @@ $('bKml').onclick = () => {
     body += `<Placemark><name>구간 ${++i} (${fmtDate(s[0][2])})</name><styleUrl>#t</styleUrl><LineString><coordinates>${s.map(p => p[1] + ',' + p[0] + ',0').join(' ')}</coordinates></LineString></Placemark>\n`;
   download(`kakaoview-travel-${today()}.kml`, `<?xml version="1.0" encoding="UTF-8"?>\n<kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>카카오 로드뷰 여행 기록 ${today()}</name>\n<Style id="t"><LineStyle><color>ff2f35e8</color><width>4</width></LineStyle></Style>\n${body}</Document></kml>`, 'application/vnd.google-earth.kml+xml');
 };
+// ---------- 📋 캡처·기록 목록: 찾기 · 그 장면으로 · 메모 고치기 · 지우기 ----------
+function goShot(sh) {
+  closeInfo(); pendingView = { pan: sh.heading || 0, tilt: sh.pitch || 0 }; teleport = true; afterStep = null;
+  if (sh.pano) rv.setPanoId(sh.pano, LL(sh.lat, sh.lng)); else jumpTo(sh.lat, sh.lng, 50, 300);
+  map.setCenter(LL(sh.lat, sh.lng));
+}
+function rebuildShotMarkers() { closeInfo(); shotMarkers.forEach(m => m.setMap(null)); shotMarkers = []; shots.forEach(addShotMarker); }
+async function refreshAlbum() {   // 폴더가 이미 허락돼 있으면 캡처 앨범.html을 다시 만듦 (묻지 않음)
+  try {
+    if (!FS_OK) return; const dir = await readyDir(); if (!dir) return;
+    const sub = dir.name === CAP_DIR ? dir : await dir.getDirectoryHandle(CAP_DIR, { create: true });
+    await writeAlbum(sub);
+  } catch (e) { console.error(e); }
+}
+async function saveShots() { await DB.setSetting('shots', shots).catch(console.error); rebuildShotMarkers(); refreshAlbum(); }
+function renderShotList() {
+  const q = $('slSearch').value.trim().toLowerCase();
+  const all = shots.map((sh, i) => [sh, i]).reverse();
+  const list = q ? all.filter(([sh]) => [sh.memo, sh.addr, sh.when, sh.file].join(' ').toLowerCase().includes(q)) : all;
+  $('slCount').textContent = q ? `${list.length} / ${shots.length}개` : `모두 ${shots.length}개`;
+  const box = $('slItems'); box.innerHTML = '';
+  if (!list.length) { box.innerHTML = `<div class="slNote">${shots.length ? '찾는 기록이 없습니다.' : '아직 캡처·기록이 없습니다. 📷를 눌러 보세요.'}</div>`; return; }
+  for (const [sh, i] of list) {
+    const d = document.createElement('div'); d.className = 'slItem';
+    d.innerHTML = `<div class="t">${sh.phone ? '📱' : '📷'} ${esc(sh.memo || '(메모 없음)')}</div>
+      <div class="s">${esc(sh.when)}${sh.addr ? ' · ' + esc(sh.addr) : ''}<br>${sh.lat.toFixed(6)}, ${sh.lng.toFixed(6)}${sh.phone ? ' · 사진은 폰 갤러리' : (sh.inFolder === false ? ' · 사진은 다운로드 폴더' : '')}</div>`;
+    const b = document.createElement('div'); b.className = 'b';
+    const mk = (t, fn, cls) => { const x = document.createElement('button'); x.textContent = t; if (cls) x.className = cls; x.onclick = fn; b.appendChild(x); };
+    mk('▶ 그 장면으로', () => { $('shotList').style.display = 'none'; goShot(sh); });
+    mk('✏️ 메모 고치기', async () => {
+      const v = prompt('메모를 고쳐 주세요 (비우면 메모 없음)', sh.memo || '');
+      if (v === null) return;
+      sh.memo = cleanName(v).slice(0, 60); await saveShots(); renderShotList(); toast('메모를 고쳤습니다');
+    });
+    mk('🗑 지우기', async () => {
+      if (!confirm(`이 기록을 목록과 지도에서 지울까요?\n${sh.memo || sh.when}\n(사진 파일은 지워지지 않습니다)`)) return;
+      shots.splice(i, 1); await saveShots(); renderShotList(); toast('기록을 지웠습니다');
+    }, 'del');
+    d.appendChild(b); box.appendChild(d);
+  }
+}
+$('bShots').onclick = () => { $('slSearch').value = ''; renderShotList(); $('shotList').style.display = 'flex'; };
+$('slSearch').addEventListener('input', renderShotList);
+$('slClose').onclick = () => { $('shotList').style.display = 'none'; };
+$('shotList').addEventListener('click', e => { if (e.target.id === 'shotList') $('shotList').style.display = 'none'; });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('shotList').style.display === 'flex') $('shotList').style.display = 'none'; });
+
 $('bRestore').onclick = async () => {
   if (!('showOpenFilePicker' in window)) { $('fileIn').click(); return; }
   try {
     const dir = await DB.getSetting('backupDir').catch(() => null);
-    const [fh] = await window.showOpenFilePicker({ startIn: dir || 'desktop', types: [{ description: '여행 기록 백업', accept: { 'application/json': ['.json'] } }] });
+    const [fh] = await window.showOpenFilePicker({ startIn: dir || 'desktop', types: [{ description: '여행 기록 백업', accept: { 'application/json': ['.json'], 'text/plain': ['.txt'] } }] });
     restoreFrom(await fh.getFile());
   } catch (err) { if (err.name !== 'AbortError') $('fileIn').click(); }
 };
@@ -1431,7 +1510,7 @@ async function restoreFrom(f) {
       await replaceAll(merged); await loadData(); drawAllTrails(); updateStats();
     }
     if (inRoutes.length) { routes = routes.filter(x => !inRoutes.some(r => r.id === x.id)).concat(inRoutes); await saveRoutes(); }
-    if (inShots.length) { shots = shots.concat(inShots); await DB.setSetting('shots', shots).catch(() => {}); inShots.forEach(addShotMarker); }
+    if (inShots.length) { shots = shots.concat(inShots); await DB.setSetting('shots', shots).catch(() => {}); inShots.forEach(addShotMarker); refreshAlbum(); }
     toast('백업을 합쳤습니다.');
   } catch (err) { alert('백업 파일을 읽지 못했습니다: ' + err.message); }
 }
@@ -1442,6 +1521,5 @@ $('bClear').onclick = async () => {
   await replaceAll([]); await loadData(); drawAllTrails(); updateStats();
 };
 </script>
-<button id="shareNow">📤 GPX 공유하기</button>
 </body>
 </html>
