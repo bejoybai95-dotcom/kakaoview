@@ -95,9 +95,10 @@
   .mapCtl.row { position: absolute; left: 0; bottom: 0; z-index: 5; }
   #bPanoFs { position: absolute; top: 10px; right: 10px; z-index: 6; width: 40px; height: 40px; border: 0; border-radius: 4px;
              background: rgba(20,22,30,.72); color: #fff; font-size: 18px; cursor: pointer; }
-  #bPanoDrive, #bPanoLay, #bPanoShot { position: absolute; right: 10px; z-index: 6; width: 40px; height: 40px; border: 0; border-radius: 4px;
+  #bPanoDrive, #bPanoLay, #bPanoShot, #bAllFs { position: absolute; right: 10px; z-index: 6; width: 40px; height: 40px; border: 0; border-radius: 4px;
              background: rgba(20,22,30,.72); color: #fff; font-size: 18px; cursor: pointer; padding: 0; }
-  #bPanoDrive { top: 58px; } #bPanoShot { top: 106px; } #bPanoLay { top: 154px; }
+  #bPanoDrive { top: 58px; } #bPanoShot { top: 106px; } #bPanoLay { top: 154px; } #bAllFs { top: 202px; } #bAllFs.on { background: #1a73e8; }
+  #panoWrap:fullscreen #bAllFs { display: none; }
   body.shooting #panoWrap > button { visibility: hidden; }
   #bPanoDrive.on { background: #1a73e8; }
   #panoWrap:fullscreen #bPanoLay { display: none; }
@@ -195,7 +196,7 @@
 </div>
 
 <div id="app">
-  <div id="panoWrap"><div id="pano"></div><button id="bPanoFs" title="로드뷰 전체화면 / 원래대로">⛶</button><button id="bPanoDrive" title="자동 전진 출발/정지">▶</button><button id="bPanoShot" title="지금 화면 캡처 (C)">📷</button><button id="bPanoLay" title="배치 바꾸기">⇆</button></div>
+  <div id="panoWrap"><div id="pano"></div><button id="bPanoFs" title="로드뷰 전체화면 / 원래대로">⛶</button><button id="bPanoDrive" title="자동 전진 출발/정지">▶</button><button id="bPanoShot" title="지금 화면 캡처 (C)">📷</button><button id="bPanoLay" title="배치 바꾸기">⇆</button><button id="bAllFs" title="앱 전체를 꽉 찬 화면으로 (주소창·탭 숨김)">⤢</button></div>
   <div id="hud"><span class="chip" id="chipDrive">⏸ 정지</span><span class="chip" id="chipVisit">-</span></div>
   <div id="toast"><span class="chip" id="toastMsg"></span></div>
   <div id="splitter" title="끌어서 로드뷰와 지도 넓이 조절 (두 번 클릭하면 원래대로)"></div>
@@ -1263,10 +1264,23 @@ function initMapControls() {
   $('bPanoFs').onclick = () => toggleFs($('panoWrap'));
 }
 function toggleFs(el) {
-  if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
+  if (document.fullscreenElement === el) { document.exitFullscreen().catch(() => {}); return; }   // 앱 꽉 찬 화면 중이면 그 위에 겹쳐 최대화(끝내면 앱 꽉 찬 화면으로 돌아감)
   if (!el.requestFullscreen) { toast('이 브라우저는 전체화면을 지원하지 않습니다. 가운데 경계 막대를 끌어 크게 보세요.'); return; }
   el.requestFullscreen().catch(() => toast('전체화면을 열지 못했습니다'));
 }
+// ⤢ 앱 전체 꽉 찬 화면: 로드뷰·지도를 함께 보면서 주소창·탭까지 숨김(폰에서 특히). 로드뷰만/지도만 최대화는 따로 그대로.
+function toggleAppFs() {
+  const de = document.documentElement;
+  if (document.fullscreenElement) { document.exitFullscreen().catch(() => {}); return; }
+  if (!de.requestFullscreen) { toast('이 브라우저는 꽉 찬 화면을 지원하지 않습니다'); return; }
+  de.requestFullscreen({ navigationUI: 'hide' }).catch(() => toast('꽉 찬 화면을 열지 못했습니다'));
+}
+$('bAllFs').onclick = toggleAppFs;
+document.addEventListener('fullscreenchange', () => {
+  const on = document.fullscreenElement === document.documentElement;
+  $('bAllFs').textContent = on ? '⤡' : '⤢'; $('bAllFs').classList.toggle('on', on);
+  $('bAllFs').title = on ? '꽉 찬 화면 끝내기' : '앱 전체를 꽉 찬 화면으로 (주소창·탭 숨김)';
+});
 // 🎯 지도를 지금 로드뷰 위치로 (그리고 다시 따라가기)
 function mapToPano() {
   if (!rvReady) return;
