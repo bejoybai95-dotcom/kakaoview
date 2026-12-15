@@ -251,6 +251,7 @@
           <button id="bGpxIn">📂 GPX 불러오기</button>
           <button id="bGpxMerge" title="GPX 파일 여러 개를 선을 잇지 않고 한 파일로">🗂 GPX 합치기 (파일만)</button>
           <button id="bRFollow" class="go">▶ 노선 따라 로드뷰</button>
+          <button id="bViewClear" style="display:none">✖ 불러온 노선 지우기</button>
           <input type="file" id="gpxIn" accept=".gpx,application/gpx+xml,application/xml,text/xml" hidden>
           <input type="file" id="gpxMergeIn" accept=".gpx,application/gpx+xml,application/xml,text/xml" multiple hidden>
         </div>
@@ -1066,6 +1067,7 @@ async function initRoutes() {
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18"><circle cx="9" cy="9" r="7" fill="#fff" stroke="#1a73e8" stroke-width="3"/></svg>';
   vImg = new kakao.maps.MarkerImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg), new kakao.maps.Size(18, 18), { offset: new kakao.maps.Point(9, 9) });
   routes = (await DB.getSetting('routes').catch(() => null)) || [];
+  const vs = await DB.getSetting('gpxView').catch(() => null); if (vs && vs.length) setViewSegs(vs, true);
   const draft = await DB.getSetting('routeDraft').catch(() => null);
   if (draft && draft.pts && draft.pts.length) {
     curRoute = routes.find(r => r.id === draft.id) || null;
@@ -1236,10 +1238,52 @@ ${trks.join('\n')}
   toast(`🗂 GPX ${trks.length}개 노선을 한 파일로: ${where} · 점 ${total}개 (서로 잇지 않음)`);
 };
 $('bGpxIn').onclick = () => $('gpxIn').click();
+// ---------- 여러 노선 GPX: 노선마다 따로(보라색, 보기 전용). 선을 누르면 그 노선만 편집 칸으로 ----------
+let viewSegs = [], viewLines = [];
+function gpxSegments(doc, fname) {
+  const own = el => { const c = [...el.children].find(x => x.localName === 'name'); return c ? c.textContent.trim() : ''; };
+  const pts = list => list.map(n => [+n.getAttribute('lat'), +n.getAttribute('lon')]).filter(p => isFinite(p[0]) && isFinite(p[1]));
+  const out = [];
+  [...doc.getElementsByTagName('trk')].forEach(t => {
+    const sg = [...t.getElementsByTagName('trkseg')], nm = own(t) || fname;
+    sg.forEach((x, k) => { const a = pts([...x.getElementsByTagName('trkpt')]); if (a.length >= 2) out.push({ name: sg.length > 1 ? `${nm} (${k + 1})` : nm, pts: a }); });
+  });
+  [...doc.getElementsByTagName('rte')].forEach(t => { const a = pts([...t.getElementsByTagName('rtept')]); if (a.length >= 2) out.push({ name: own(t) || fname, pts: a }); });
+  return out;
+}
+function setViewSegs(segs, keep) {
+  viewLines.forEach(l => l.setMap(null)); viewLines = [];
+  viewSegs = segs || [];
+  viewSegs.forEach((g, i) => {
+    const pl = new kakao.maps.Polyline({ map, path: g.pts.map(p => LL(p[0], p[1])), strokeColor: '#8e44ad', strokeOpacity: 0.85, strokeWeight: 5, zIndex: 15 });
+    kakao.maps.event.addListener(pl, 'click', () => pickViewSeg(i));
+    viewLines.push(pl);
+  });
+  $('bViewClear').style.display = viewSegs.length ? '' : 'none';
+  $('bViewClear').textContent = `✖ 불러온 노선 ${viewSegs.length}개 지우기`;
+  if (!keep) DB.setSetting('gpxView', viewSegs).catch(console.error);
+}
+function fitViewSegs() {
+  if (!viewSegs.length) return;
+  const b = new kakao.maps.LatLngBounds(); viewSegs.forEach(g => g.pts.forEach(p => b.extend(LL(p[0], p[1])))); map.setBounds(b);
+}
+function pickViewSeg(i) {
+  const g = viewSegs[i]; if (!g) return;
+  if (!confirm(`'${g.name}' 노선을 편집·따라가기 칸으로 가져올까요?\n(지금 그리던 노선은 이 노선으로 바뀝니다. 보라색 선들은 그대로 남습니다)`)) return;
+  curRoute = null; $('rName').value = cleanName(g.name); setRoutePath(g.pts); fitRoute(); $('routeBox').open = true;
+  toast(`✏️ '${g.name}' 가져옴: ${g.pts.length}점 · ${fmtLen(pathLen(g.pts))}`);
+}
+$('bViewClear').onclick = () => { if (confirm('지도에 표시한 여러 노선(보라색)을 지울까요? (GPX 파일은 그대로입니다)')) { setViewSegs([]); toast('불러온 노선을 지웠습니다'); } };
 $('gpxIn').onchange = async ev => {
   const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
   try {
     const doc = new DOMParser().parseFromString(await f.text(), 'application/xml');
+    const segs = gpxSegments(doc, f.name.replace(/\.gpx$/i, ''));
+    if (segs.length > 1) {   // 여러 노선이 든 파일(합친 파일 등): 서로 잇지 않고 따로따로 표시
+      setViewSegs(segs); fitViewSegs(); $('routeBox').open = true;
+      toast(`📂 노선 ${segs.length}개를 따로 표시했습니다 (보라색) · 선을 누르면 그 노선을 편집·따라가기로 가져옵니다`);
+      return;
+    }
     let nodes = [...doc.getElementsByTagName('trkpt')];
     if (!nodes.length) nodes = [...doc.getElementsByTagName('rtept')];
     if (!nodes.length) nodes = [...doc.getElementsByTagName('wpt')];
