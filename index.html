@@ -169,6 +169,16 @@
 
   #mapWrap > #map { min-height: 0; }
   body.stack #mapWrap { min-height: 120px; }
+  /* 📱 폰 캡처 화면: 로드뷰만 꽉 차게 + 주소·좌표 글씨 띠 → 사용자가 폰 캡처(갤러리 저장) */
+  body.phoneShot #panoWrap { position: fixed !important; inset: 0 !important; right: 0 !important; bottom: 0 !important; width: auto !important; height: auto !important; max-height: none !important; transform: none !important; z-index: 2147483000; background: #000; }
+  body.phoneShot #panoWrap > button, body.phoneShot #panoBtns, body.phoneShot #hud, body.phoneShot #toast, body.phoneShot #shareNow { display: none !important; }
+  #psStamp, #psTap, #psHint { display: none; }
+  body.phoneShot #psStamp { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 2147483001; align-items: center; gap: 10px;
+    padding: 9px 12px calc(9px + env(safe-area-inset-bottom)); background: rgba(0,0,0,.62); color: #fff; font: 13px/1.45 sans-serif; }
+  #psStamp .t { flex: 1; min-width: 0; } #psStamp b { font-size: 14px; } #psStamp .c { font-size: 11px; opacity: .8; white-space: nowrap; }
+  body.phoneShot #psTap { display: block; position: fixed; inset: 0; z-index: 2147483002; }
+  body.phoneShot #psHint { display: block; position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 2147483003; pointer-events: none;
+    background: rgba(26,115,232,.95); color: #fff; padding: 10px 16px; border-radius: 22px; font: bold 14px sans-serif; white-space: nowrap; transition: opacity .4s; }
 </style>
 </head>
 <body>
@@ -308,6 +318,8 @@
 </div>
 
 <button id="shareNow">📤 GPX 공유하기</button>
+<div id="psStamp"><div class="t"><b id="psL1"></b><br><span id="psL2"></span></div><div class="c" id="psCr"></div></div>
+<div id="psTap"></div><div id="psHint">📸 지금 폰 캡처하세요 (전원 + 볼륨 아래) · 끝나면 화면을 누르세요</div>
 <div id="shotList"><div class="slBox">
   <div class="slHead"><b>📋 캡처·기록 목록</b> <span id="slCount"></span><button id="slClose" title="닫기">×</button></div>
   <input id="slSearch" type="search" placeholder="메모·주소·날짜로 찾기 (예: 강가, 일본, 2026-12)" autocomplete="off">
@@ -870,9 +882,27 @@ async function markSpot() {
   const file = (placeTxt ? placeTxt + ' ' : '') + `[${lat.toFixed(6)}, ${lng.toFixed(6)}]` + (memo ? ` ＜${memo}＞` : '');
   const rec = { lat, lng, when, addr: placeTxt, memo, file, page: null, pano: panoId, heading: vp.pan, pitch: vp.tilt, inFolder: false, phone: true };
   shots.push(rec); DB.setSetting('shots', shots).catch(console.error); addShotMarker(rec);
-  toast('📍 이 장소를 기록했어요 (지도에 📷) · 사진은 폰 캡처로 찍으세요');
-  if (wasDriving) startDrive();
+  enterPhoneShot(`📍 ${lat.toFixed(6)}, ${lng.toFixed(6)}${memo ? '   📝 ' + memo : ''}`,
+    `${placeTxt ? placeTxt + '  ·  ' : ''}${when}  ·  바라본 방향 ${Math.round(((vp.pan % 360) + 360) % 360)}°`, 'Roadview © Kakao', wasDriving);
 }
+// 📱 폰 캡처 화면: 기록 직후 로드뷰만 꽉 차게(주소창·버튼 숨김) + 아래 글씨 띠. 폰 캡처하면 갤러리에 정보가 함께 찍힘
+let psOn = null;
+function enterPhoneShot(l1, l2, credit, resume) {
+  $('psL1').textContent = l1; $('psL2').textContent = l2; $('psCr').textContent = credit;
+  document.body.classList.add('phoneShot'); relayoutSoon();
+  const h = $('psHint'); h.style.opacity = '1'; setTimeout(() => { h.style.opacity = '0'; }, 2500);   // 안내는 캡처 전에 사라짐
+  psOn = { resume, fs: false, t: setTimeout(exitPhoneShot, 30000) };
+  const de = document.documentElement, st = psOn;
+  if (!document.fullscreenElement && de.requestFullscreen) de.requestFullscreen({ navigationUI: 'hide' }).then(() => { st.fs = true; }).catch(() => {});
+}
+function exitPhoneShot() {
+  if (!psOn) return; const p = psOn; psOn = null; clearTimeout(p.t);
+  document.body.classList.remove('phoneShot'); relayoutSoon();
+  if (p.fs && document.fullscreenElement === document.documentElement) document.exitFullscreen().catch(() => {});
+  toast('📍 기록했어요 (지도에 📷) · 폰 캡처 사진은 갤러리 스크린샷에 있습니다');
+  if (p.resume) startDrive();
+}
+$('psTap').addEventListener('click', exitPhoneShot);
 if (!(navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia)) {
   $('bShot').onclick = markSpot; $('bPanoShot').onclick = markSpot;
   $('bShot').title = $('bPanoShot').title = '이 장소 기록 (사진은 폰 캡처로)';
