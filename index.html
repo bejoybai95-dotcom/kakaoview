@@ -794,6 +794,7 @@ function regionName(lat, lng) {
     setTimeout(() => ok(''), 4000);
   });
 }
+let capFs = false;   // 캡처 중 잠깐 풀린 전체화면은 끝난 것으로 보지 않음
 async function capture() {
   if (!rvReady) return;
   if ($('memoBox').style.display === 'flex') return;
@@ -810,13 +811,16 @@ async function capture() {
   const country = cleanName($('countryIn').value);
   const d = new Date(), when = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   let frame;
+  const fsEl = document.fullscreenElement; capFs = !!fsEl;   // 전체화면이었으면 캡처 뒤 다시 전체화면으로
   $('hud').style.visibility = 'hidden'; $('toast').style.display = 'none'; document.body.classList.add('shooting');
   try { frame = await grabTabFrame(); }
-  catch (err) { $('hud').style.visibility = ''; document.body.classList.remove('shooting'); if (err.name === 'NotAllowedError' || err.name === 'AbortError') toast('캡처를 취소했습니다'); else alert('캡처하지 못했습니다: ' + err.message); return; }
+  catch (err) { capFs = false; if (fsEl && !document.fullscreenElement) fsEl.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); $('hud').style.visibility = ''; document.body.classList.remove('shooting'); if (err.name === 'NotAllowedError' || err.name === 'AbortError') toast('캡처를 취소했습니다'); else alert('캡처하지 못했습니다: ' + err.message); return; }
   $('hud').style.visibility = ''; document.body.classList.remove('shooting');
   const addr = await addrP;
   const placeTxt = [country, cleanName(addr).slice(0, 80)].filter(Boolean).join(', ');
   const memo = await askMemo();
+  if (fsEl && !document.fullscreenElement) fsEl.requestFullscreen({ navigationUI: 'hide' }).catch(() => toast('전체화면이 풀렸습니다 · 다시 누르면 전체화면이 됩니다'));
+  capFs = false;
 
   // 로드뷰 부분만 잘라내기
   const r = $('panoWrap').getBoundingClientRect(), k = frame.width / window.innerWidth;
