@@ -1142,7 +1142,7 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-22s';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
+const APP_VER = '2026-12-22t';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
 const fsend = m => { try { if (FCH) FCH.postMessage(m); } catch (e) {} };
@@ -2279,13 +2279,13 @@ async function writeAlbum(dir, src0, isRoot, title, fname) {
   if (!list.length) return false;
   const srcOf = sh => (isRoot && sh.dir ? encodeURIComponent(sh.dir) + '/' : '') + encodeURIComponent(sh.file);
   const cards = list.map((sh, i) => `
-  <figure data-i="${i}" data-memo="${esc(sh.memo || '')}">
+  <figure data-i="${i}" data-memo="${esc(sh.memo || '')}" data-lat="${(+sh.lat).toFixed(6)}" data-lng="${(+sh.lng).toFixed(6)}">
     ${sh.phone ? `<a class="nophoto" href="${esc(gmapsPanoUrl(sh))}" target="_blank">📱 폰에서 기록한 장소<br><small>사진은 폰 갤러리에 있습니다</small></a>` : `<a href="${esc(gmapsPanoUrl(sh))}" target="_blank" title="카카오맵 로드뷰에서 이 장면 열기"><img src="${esc(srcOf(sh))}" loading="lazy" alt="${esc(sh.file)}"></a>`}
     <figcaption>${sh.memo ? '📝 <b>' + esc(sh.memo) + '</b><br>' : ''}<b>${esc(sh.addr || sh.when)}</b>${sh.addr ? ' · ' + esc(sh.when) : ''}<br>
       📍 ${sh.lat.toFixed(6)}, ${sh.lng.toFixed(6)}<br>
       <a href="${esc(gmapsPanoUrl(sh))}" target="_blank">카카오맵에서 열기 ↗</a> ·
       <a href="${esc(myViewerUrl(sh, isRoot ? 1 : 2))}">카카오뷰서광풍앱에서 열기</a> · <a href="${esc(webViewerUrl(sh))}">🌐 인터넷 앱</a><br>
-      <a href="${esc(editUrl(sh, isRoot ? 1 : 2))}" title="앱이 열리면서 메모를 묻고, 앨범의 메모 글을 고칩니다">✏️ 메모 고치기</a></figcaption>
+      <a href="${esc(editUrl(sh, isRoot ? 1 : 2))}" title="앱이 열리면서 메모를 묻고, 앨범의 메모 글을 고칩니다">✏️ 메모 고치기</a> · <a href="#" class="near" title="이 사진에서 가까운 순서로 다시 늘어놓기">📍 여기서 가까운 순</a><span class="dist"></span></figcaption>
   </figure>`).join('');
   const html = `<!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><title>${esc(title ? title + ' 앨범' : '캡처 앨범')}</title>
@@ -2297,20 +2297,32 @@ async function writeAlbum(dir, src0, isRoot, title, fname) {
  figure img{display:block;width:100%;cursor:pointer;transition:opacity .15s} figure img:hover{opacity:.85}
  .nophoto{display:flex;flex-direction:column;align-items:center;justify-content:center;height:180px;background:#e8eef9;color:#1d2433;text-decoration:none;font-size:16px;text-align:center}
  figcaption{padding:10px 12px;font-size:13px} a{color:#1a73e8}
- .sort{margin:0 0 14px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;color:#667085}
+ .sort .hint{font-size:12px} .sort{margin:0 0 14px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;color:#667085}
  .sort button{border:1px solid #c9d1dd;background:#fff;border-radius:16px;padding:4px 12px;font:13px "Malgun Gothic",sans-serif;cursor:pointer}
  .sort button.on{background:#1a73e8;color:#fff;border-color:#1a73e8}
+ .dist{display:block;color:#e8590c;font-weight:bold;margin-top:2px} figure.center{outline:3px solid #e8590c}
 </style></head><body>
 <h1>📷 로드뷰 캡처 앨범${title ? ' · ' + esc(title) : ''}</h1>
 <p class="sub">사진을 누르면 카카오맵에서 그 장소·그 방향의 로드뷰가 열립니다. 모두 ${list.length}장 · 이 페이지는 캡처할 때마다 자동으로 새로 만들어집니다.</p>
-<div class="sort">정렬: <button data-s="memo">🔤 메모 가나다순</button><button data-s="new">🕒 최신순</button><button data-s="old">🕒 오래된순</button></div>
+<div class="sort">정렬: <button data-s="memo">🔤 메모 가나다순</button><button data-s="new">🕒 최신순</button><button data-s="old">🕒 오래된순</button><button data-s="near" hidden>📍 가까운 순</button><span class="hint">· 사진 아래 「📍 여기서 가까운 순」을 누르면 그 사진에서 가까운 순서로 늘어놓습니다</span></div>
 <div class="grid">${cards}
 </div>
 <scr${''}ipt>
 (function () {
   var g = document.querySelector('.grid'), figs = [].slice.call(g.children), bs = document.querySelectorAll('.sort button');
+  var ctr = null, nb = document.querySelector('[data-s=near]');
+  function km(f) { var la = +f.dataset.lat, lo = +f.dataset.lng, R = Math.PI / 180, x = (lo - ctr.lng) * R * Math.cos((la + ctr.lat) / 2 * R), y = (la - ctr.lat) * R; return Math.sqrt(x * x + y * y) * 6371; }
   function run(m) {
     var a = figs.slice();
+    figs.forEach(function (f) { f.querySelector('.dist').textContent = ''; f.classList.remove('center'); });
+    if (m === 'near' && ctr) {
+      a.sort(function (x, y) { return km(x) - km(y) || (x.dataset.i - y.dataset.i); });
+      a.forEach(function (f) { var d = km(f); f.querySelector('.dist').textContent = f === ctr.f ? '📍 기준 사진' : '↔ ' + (d < 1 ? Math.round(d * 1000) + 'm' : d.toFixed(d < 10 ? 1 : 0) + 'km'); });
+      ctr.f.classList.add('center'); nb.hidden = false;
+      a.forEach(function (f) { g.appendChild(f); });
+      [].forEach.call(bs, function (b) { b.classList.toggle('on', b.dataset.s === m); });
+      return;
+    }
     if (m === 'memo') a.sort(function (x, y) { var p = x.dataset.memo, q = y.dataset.memo; if (!p !== !q) return p ? -1 : 1; return p.localeCompare(q, 'ko', { numeric: true }) || (x.dataset.i - y.dataset.i); });
     else if (m === 'old') a.reverse();
     a.forEach(function (f) { g.appendChild(f); });
@@ -2318,6 +2330,7 @@ async function writeAlbum(dir, src0, isRoot, title, fname) {
     try { localStorage.setItem('albumSort', m); } catch (e) {}
   }
   [].forEach.call(bs, function (b) { b.onclick = function () { run(b.dataset.s); }; });
+  figs.forEach(function (f) { f.querySelector('.near').onclick = function (e) { e.preventDefault(); ctr = { lat: +f.dataset.lat, lng: +f.dataset.lng, f: f }; run('near'); window.scrollTo({ top: 0, behavior: 'smooth' }); }; });
   var m = 'memo'; try { m = localStorage.getItem('albumSort') || 'memo'; } catch (e) {}
   run(m);
 })();
@@ -3648,13 +3661,13 @@ async function syncPhotosDown() {   // GitHub → PC 캡처 폴더 (맞추기 �
 }
 // 예전에 만든 앨범·사진 페이지의 '카카오뷰서광풍앱에서 열기' 주소 고치기 (한 번)
 async function fixAlbumLinksOnce() {
-  if (FLOAT || !FS_OK || lsGet('kvt_albumV') === '6') return;
+  if (FLOAT || !FS_OK || lsGet('kvt_albumV') === '7') return;
   const dir = await readyDir(); if (!dir) return;
   try {
     const root = await capRoot(dir);
     await healShotDirs(root);
     for (const sh of shots) if (sh.page && sh.dir && isOwnShot(sh)) { try { await writePhotoPage(await root.getDirectoryHandle(sh.dir), sh.page, sh); } catch (e) {} }
-    await writeAlbums(root); lsSet('kvt_albumV', '6');
+    await writeAlbums(root); lsSet('kvt_albumV', '7');
   } catch (e) { console.warn(e); }
 }
 function syncInit() {
