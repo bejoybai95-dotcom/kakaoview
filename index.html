@@ -98,6 +98,7 @@
   #rList .lcnt { color: #667085; font-size: 11px; white-space: nowrap; } #rList .cdate { color: #98a2b3; font-size: 11px; flex: 0 0 auto !important; }
   #chipVisit.rec { cursor: pointer; color: #fff; }
   #chipHere:empty, .country[hidden] { display: none !important; }
+  #chipFill { pointer-events: auto; cursor: pointer; background: rgba(232,89,12,.92); } #chipFill[hidden] { display: none !important; }
   #vidCard { display: none; flex-direction: column; gap: 6px; position: fixed; right: 12px; bottom: 12px; z-index: 2147483001; width: min(420px, calc(100vw - 24px)); max-height: min(640px, 82vh); overflow: auto; background: #fff; border-radius: 12px; padding: 10px; box-shadow: 0 8px 30px rgba(0,0,0,.35); font-size: 13px; color: #222; }
   body.stack #vidCard { left: 8px; right: 8px; width: auto; bottom: 8px; max-height: 70vh; }
   #vidCard .vcTop { display: flex; justify-content: space-between; align-items: center; gap: 6px; } #vidCard .vcTop b { font-size: 15px; color: #c62828; } #vidCard .vcTop small { color: #8a92a3; }
@@ -315,7 +316,7 @@
   <button id="bPanoDrive" title="자동 전진 출발/정지 (스페이스)"><span class="dI">▶</span><span class="dT">출발</span></button>
   <div id="panoBtns"><button id="bPanoFs" title="로드뷰 전체화면 / 원래대로 (버튼·☰ 메뉴는 그대로)">⛶</button><button id="bPanoShot" title="지금 화면 캡처 (C)">📷</button><button id="bPanoPoi" title="역사 명소 표시 켜기/끄기 (위키백과)">📜</button><button id="bPanoSeg" title="기록 새로 시작: 빨간 기록선을 여기서 끊고, 다음 걸음부터 새 선으로">✂</button><button id="bPanoRUndo" title="방금 기록된 길 한 걸음 되돌리기 (누를 때마다 한 점씩)">↶</button><button id="bPanoLay" title="배치 바꾸기">⇆</button><button id="bAllFs" title="앱 전체를 꽉 찬 화면으로 (주소창·탭 숨김)">⤢</button><button id="bDock" title="따로 띄운 지도를 닫고 다시 붙이기">🗺</button><button id="bMenu" title="메뉴 열기/닫기 (국가명·자동 전진·캡처·GPX …)">☰</button></div>
   <div id="floatBar"><b>🗺 지도 창</b><label><input type="checkbox" id="fFollow" checked> 🎯 따라가기</label><label><input type="checkbox" id="fCover"> 파란 선(로드뷰 있는 길)</label><small>지도를 누르면 그 자리로 로드뷰가 이동 (✏️ 그리기 중에는 노선 점 찍기)</small></div>
-  <div id="hud"><span class="chip" id="chipDrive">⏸ 정지</span><span class="chip" id="chipVisit">-</span><span class="chip" id="chipHere" title="지금 위치 (나라는 앱 안 국경으로 자동, 도시는 로드뷰 설명에서)"></span><span class="chip" id="chipPoi" title="눌러서 요약 보기"></span></div>
+  <div id="hud"><span class="chip" id="chipDrive">⏸ 정지</span><span class="chip" id="chipVisit">-</span><span class="chip" id="chipFill" hidden title="폰에서 📷로 기록한 곳(사진 없음)을 PC 로드뷰로 같은 자리·같은 방향에서 찍어 채웁니다 · 크롬이 '이 탭 공유'를 한 번 물어요"></span><span class="chip" id="chipHere" title="지금 위치 (나라는 앱 안 국경으로 자동, 도시는 로드뷰 설명에서)"></span><span class="chip" id="chipPoi" title="눌러서 요약 보기"></span></div>
   <div id="poiCard"></div>
   <div id="vidCard"><div class="vcTop"><div><b class="vcName"></b> <small class="vcLay"></small></div><div><button class="vcRen" title="이름 바꾸기">✏️</button><button class="vcGoSv" title="여기로 로드뷰">🚶</button><button class="vcDelPt" title="이 점 지우기">🗑</button><button class="vcX" title="닫기">✖</button></div></div>
     <div class="vcPlayer"></div><div class="vcList"></div>
@@ -1122,7 +1123,7 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-22d';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
+const APP_VER = '2026-12-22e';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(location.search).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
 const fsend = m => { try { if (FCH) FCH.postMessage(m); } catch (e) {} };
@@ -1696,6 +1697,7 @@ function onMove() {
   if ($('oFollow').checked) map.panTo(ll);
   fsend({ t: 'pos', lat, lng, h: pano.getPov().heading });
   const jumped = teleport; teleport = false;
+  if (noRecord) { forceSeg = true; return; }   // 📱→📷 채우는 동안은 길을 기록하지 않음
   record(lat, lng, jumped);
 }
 
@@ -1927,6 +1929,57 @@ function askMemo() {
   });
 }
 let capFs = false;   // 캡처 중 잠깐 풀린 전체화면은 끝난 것으로 보지 않음
+// 캡처 한 장 그리기: 화면 사진에서 로드뷰 부분만 잘라 아래 띠(좌표·메모·주소·날짜·방향)를 붙임
+async function drawCapture(frame, { lat, lng, memo, placeTxt, when, heading }) {
+  const pov = { heading };
+  const r = $('pano').getBoundingClientRect(), k = frame.width / window.innerWidth;
+  const sw = Math.round(r.width * k), sh = Math.round(r.height * k);
+  const strip = Math.max(70, Math.round(sw * 0.05));
+  const cv = document.createElement('canvas'); cv.width = sw; cv.height = sh + strip;
+  const g = cv.getContext('2d');
+  g.drawImage(frame, Math.round(r.left * k), Math.round(r.top * k), sw, sh, 0, 0, sw, sh);
+  g.fillStyle = '#14161d'; g.fillRect(0, sh, sw, strip);
+  const f1 = Math.round(strip * 0.34), f2 = Math.round(strip * 0.25);
+  g.fillStyle = '#fff'; g.font = `bold ${f1}px "Malgun Gothic", sans-serif`; g.textBaseline = 'middle';
+  g.fillText(`📍 ${lat.toFixed(6)}, ${lng.toFixed(6)}${memo ? '   📝 ' + memo : ''}`, Math.round(strip * 0.25), sh + strip * 0.36);
+  g.fillStyle = '#c9cfdb'; g.font = `${f2}px "Malgun Gothic", sans-serif`;
+  g.fillText(`${placeTxt ? placeTxt + '  ·  ' : ''}${when}  ·  바라본 방향 ${Math.round(((pov.heading % 360) + 360) % 360)}°`, Math.round(strip * 0.25), sh + strip * 0.74);
+  g.textAlign = 'right'; g.fillStyle = '#8a92a3';
+  g.fillText('Roadview © Kakao', sw - Math.round(strip * 0.25), sh + strip * 0.36);
+
+  return await new Promise(ok => cv.toBlob(ok, 'image/png'));
+}
+// 캡처 파일 저장: 캡처화면\나라(카카오는 시·도)\이름.png  (폴더가 없으면 다운로드)
+async function storeCapture(blob, { lat, lng, memo, placeTxt }, dir) {
+  // 파일 이름: "로드뷰 주소 [위도, 경도]"  예) 야마구치시, 야마구치현 [34.163025, 131.450094].png
+  //   좌표를 [ ]로 감싸서 파일 이름으로 찾기/거르기 쉽게 함.
+  //   같은 이름의 .html도 함께 만듦(열어서 사진을 누르면 그 장소로). 같은 이름이 있으면 (2), (3) …
+  const coordTxt = `[${lat.toFixed(6)}, ${lng.toFixed(6)}]`;
+  // 예) 일본, 야마구치시, 야마구치현 [34.163025, 131.450094] ＜강가 산책로＞   (윈도우 파일 이름에 < > 를 못 써서 전각 ＜＞ 사용)
+  const baseName = (placeTxt ? placeTxt + ' ' : '') + coordTxt + (memo ? ` ＜${memo}＞` : '');
+  let stem = baseName, file = stem + '.png';
+  let savedIn = '다운로드', pendingPage = null;
+  try {
+    if (!dir) throw new Error('nofs');
+    const root = await capRoot(dir);
+    await migrateShotFolders(dir);   // 처음 한 번: 예전 사진을 레이어 폴더로
+    var capCty = capGroupNow(lat, lng);
+    const sub = await root.getDirectoryHandle(capCty, { create: true });   // 캡처화면\나라 (있으면 그 폴더)
+    for (let n = 2; n < 100; n++) {
+      try { await sub.getFileHandle(file); stem = `${baseName} (${n})`; file = stem + '.png'; } catch (e) { break; }   // 없으면 그 이름 사용
+    }
+    const fh = await sub.getFileHandle(file, { create: true });
+    const w = await fh.createWritable(); await w.write(blob); await w.close();
+    pendingPage = { sub, name: stem + '.html' };
+    savedIn = (dir.name === CAP_DIR ? '' : dir.name + '\\') + CAP_DIR + '\\' + capCty;
+    var albumDir = root;
+  } catch (err) {
+    if (dir) alert('폴더에 저장하지 못해 다운로드 폴더에 저장합니다: ' + err.message);
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 3000);
+  }
+  return { file, stem, pendingPage, savedIn, albumDir, capCty };
+}
 async function capture() {
   if (!pano || !pano.getPosition()) return;
   if ($('memoBox').style.display === 'flex') return;
@@ -1957,50 +2010,9 @@ async function capture() {
   if (fsEl && !document.fullscreenElement) fsEl.requestFullscreen({ navigationUI: 'hide' }).catch(() => toast('전체화면이 풀렸습니다 · 다시 누르면 전체화면이 됩니다'));
   capFs = false;
 
-  // 로드뷰 부분만 잘라내기
-  const r = $('pano').getBoundingClientRect(), k = frame.width / window.innerWidth;
-  const sw = Math.round(r.width * k), sh = Math.round(r.height * k);
-  const strip = Math.max(70, Math.round(sw * 0.05));
-  const cv = document.createElement('canvas'); cv.width = sw; cv.height = sh + strip;
-  const g = cv.getContext('2d');
-  g.drawImage(frame, Math.round(r.left * k), Math.round(r.top * k), sw, sh, 0, 0, sw, sh);
-  g.fillStyle = '#14161d'; g.fillRect(0, sh, sw, strip);
-  const f1 = Math.round(strip * 0.34), f2 = Math.round(strip * 0.25);
-  g.fillStyle = '#fff'; g.font = `bold ${f1}px "Malgun Gothic", sans-serif`; g.textBaseline = 'middle';
-  g.fillText(`📍 ${lat.toFixed(6)}, ${lng.toFixed(6)}${memo ? '   📝 ' + memo : ''}`, Math.round(strip * 0.25), sh + strip * 0.36);
-  g.fillStyle = '#c9cfdb'; g.font = `${f2}px "Malgun Gothic", sans-serif`;
-  g.fillText(`${placeTxt ? placeTxt + '  ·  ' : ''}${when}  ·  바라본 방향 ${Math.round(((pov.heading % 360) + 360) % 360)}°`, Math.round(strip * 0.25), sh + strip * 0.74);
-  g.textAlign = 'right'; g.fillStyle = '#8a92a3';
-  g.fillText('Roadview © Kakao', sw - Math.round(strip * 0.25), sh + strip * 0.36);
-
-  const blob = await new Promise(ok => cv.toBlob(ok, 'image/png'));
-  // 파일 이름: "로드뷰 주소 [위도, 경도]"  예) 야마구치시, 야마구치현 [34.163025, 131.450094].png
-  //   좌표를 [ ]로 감싸서 파일 이름으로 찾기/거르기 쉽게 함.
-  //   같은 이름의 .html도 함께 만듦(열어서 사진을 누르면 그 장소로). 같은 이름이 있으면 (2), (3) …
-  const coordTxt = `[${lat.toFixed(6)}, ${lng.toFixed(6)}]`;
-  // 예) 일본, 야마구치시, 야마구치현 [34.163025, 131.450094] ＜강가 산책로＞   (윈도우 파일 이름에 < > 를 못 써서 전각 ＜＞ 사용)
-  const baseName = (placeTxt ? placeTxt + ' ' : '') + coordTxt + (memo ? ` ＜${memo}＞` : '');
-  let stem = baseName, file = stem + '.png';
-  let savedIn = '다운로드', pendingPage = null;
-  try {
-    if (!dir) throw new Error('nofs');
-    const root = await capRoot(dir);
-    await migrateShotFolders(dir);   // 처음 한 번: 예전 사진을 레이어 폴더로
-    var capCty = capGroupNow(lat, lng);
-    const sub = await root.getDirectoryHandle(capCty, { create: true });   // 캡처화면\나라 (있으면 그 폴더)
-    for (let n = 2; n < 100; n++) {
-      try { await sub.getFileHandle(file); stem = `${baseName} (${n})`; file = stem + '.png'; } catch (e) { break; }   // 없으면 그 이름 사용
-    }
-    const fh = await sub.getFileHandle(file, { create: true });
-    const w = await fh.createWritable(); await w.write(blob); await w.close();
-    pendingPage = { sub, name: stem + '.html' };
-    savedIn = (dir.name === CAP_DIR ? '' : dir.name + '\\') + CAP_DIR + '\\' + capCty;
-    var albumDir = root;
-  } catch (err) {
-    if (dir) alert('폴더에 저장하지 못해 다운로드 폴더에 저장합니다: ' + err.message);
-    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = file; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 3000);
-  }
+  const blob = await drawCapture(frame, { lat, lng, memo, placeTxt, when, heading: pov.heading });
+  const sv = await storeCapture(blob, { lat, lng, memo, placeTxt }, dir);
+  const { file, pendingPage, savedIn, albumDir, capCty } = sv;
   const rec = { lat, lng, when, addr: placeTxt, memo, file, page: pendingPage ? pendingPage.name : null, pano: pano.getPano(), heading: pov.heading, pitch: pov.pitch, inFolder: !!albumDir, layer: capL.id, dir: albumDir ? capCty : null, grp: capGroupNow(lat, lng) };
   shots.push(rec); DB.setSetting('shots', shots).catch(console.error); addShotMarker(rec); markLayer(capL.id);
   if (pendingPage) await writePhotoPage(pendingPage.sub, pendingPage.name, rec).catch(console.error);
@@ -2008,6 +2020,80 @@ async function capture() {
   toast(`📷 캡처 저장: ${savedIn} 폴더 · ${file}` + (albumDir ? ` (${albumName(capGroupOf(rec), capL.name)} 갱신)` : ''));
   if (wasDriving) startDrive();
 }
+// ---------- 📱 → 📷 폰에서 기록한 곳(사진 없음)을 PC에서 같은 자리·같은 방향으로 찍어 채우기 ----------
+//   버튼 한 번 + 크롬 '이 탭 공유' 허락 한 번으로 쌓인 곳을 차례로 찍음. 기록 선은 남기지 않음.
+let noRecord = false, fillBusy = false;
+const phoneTodo = () => shots.filter(sh => sh.phone && !sh.photo && !isVid(sh) && isFinite(sh.lat) && isFinite(sh.lng));
+function updFillChip() {
+  const c = $('chipFill'); if (!c) return;
+  const n = (!FLOAT && navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia && FS_OK) ? phoneTodo().length : 0;
+  c.hidden = !n || fillBusy; c.textContent = `📱 폰에서 기록한 곳 ${n}군데 · 📷 PC로 채우기`;
+}
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function waitPanoAt(lat, lng, ms) {   // 로드뷰가 그 근처(30m)로 옮겨 가고 그림이 자리 잡을 때까지
+  const t0 = Date.now();
+  while (Date.now() - t0 < ms) {
+    const p = pano.getPosition();
+    if (p && dist(p.lat(), p.lng(), lat, lng) < 30 && pano.getStatus() === 'OK') { await sleep(1800); return true; }
+    await sleep(250);
+  }
+  return false;
+}
+async function fillPhoneShots() {
+  if (fillBusy) return;
+  const todo = phoneTodo(); if (!todo.length) { toast('채울 폰 기록이 없습니다'); updFillChip(); return; }
+  let dir = await readyDir();
+  if (!dir) { dir = await askConnect(); if (dir) toast(`📁 폴더 연결 완료 — 📷 PC로 채우기를 한 번 더 누르세요`); return; }
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'browser' }, audio: false, preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude' });
+  } catch (err) { toast(err.name === 'NotAllowedError' ? '화면 공유를 허락해야 찍을 수 있습니다' : '화면 공유를 시작하지 못했습니다'); return; }
+  const track = stream.getVideoTracks()[0];
+  const grab = async () => {
+    if ('ImageCapture' in window) return await new ImageCapture(track).grabFrame();
+    const v = document.createElement('video'); v.srcObject = stream; v.muted = true; await v.play(); await new Promise(r => requestAnimationFrame(r)); return await createImageBitmap(v);
+  };
+  fillBusy = true; updFillChip();
+  const wasDriving = !!driveTimer; if (wasDriving) stopDrive();
+  const back = { pos: pano.getPosition(), pano: pano.getPano(), pov: pano.getPov() };
+  const follow = $('oFollow').checked; noRecord = true;
+  let done = 0, miss = 0; const root = await capRoot(dir);
+  try {
+    for (const sh of todo) {
+      if (track.readyState !== 'live') break;   // 공유를 멈췄으면 그만
+      toast(`📷 채우는 중 ${done + miss + 1}/${todo.length} · ${sh.memo || sh.addr || ''}`);
+      teleport = true;
+      if (sh.pano) pano.setPano(sh.pano, { lat: sh.lat, lng: sh.lng }); else pano.setPosition({ lat: sh.lat, lng: sh.lng });
+      pano.setPov({ heading: sh.heading || 0, pitch: sh.pitch || 0 });
+      if (!await waitPanoAt(sh.lat, sh.lng, 9000)) { miss++; continue; }
+      pano.setPov({ heading: sh.heading || 0, pitch: sh.pitch || 0 }); await sleep(600);
+      $('hud').style.visibility = 'hidden'; $('toast').style.display = 'none'; document.body.classList.add('shooting');
+      await sleep(250);
+      let frame = null; try { frame = await grab(); } catch (e) {}
+      $('hud').style.visibility = ''; document.body.classList.remove('shooting');
+      if (!frame) { miss++; continue; }
+      const placeTxt = sh.addr || '';
+      const blob = await drawCapture(frame, { lat: sh.lat, lng: sh.lng, memo: sh.memo || '', placeTxt, when: sh.when || '', heading: sh.heading || 0 });
+      const sv = await storeCapture(blob, { lat: sh.lat, lng: sh.lng, memo: sh.memo || '', placeTxt }, dir);
+      if (!sv.albumDir) { miss++; continue; }
+      Object.assign(sh, { file: sv.file, page: sv.pendingPage ? sv.pendingPage.name : null, inFolder: true, dir: sv.capCty, grp: sh.grp || sv.capCty, phone: false, fromPhone: true, dev: DEV, pano: sh.pano || pano.getPano() });
+      if (sv.pendingPage) await writePhotoPage(sv.pendingPage.sub, sv.pendingPage.name, sh).catch(console.error);
+      markLayer((shotLayer(sh) || layers[0]).id);
+      done++;
+    }
+  } finally {
+    try { track.stop(); } catch (e) {}
+    noRecord = false; fillBusy = false;
+    if (back.pos) { teleport = true; if (back.pano) pano.setPano(back.pano, back.pos); else pano.setPosition(back.pos); pano.setPov(back.pov); }
+    $('oFollow').checked = follow;
+    await saveShots(); rebuildShotMarkers();
+    await writeAlbums(root).catch(console.error);
+    updFillChip();
+    if (wasDriving) setTimeout(startDrive, 2500);
+  }
+  toast(`📷 폰 기록 ${done}곳을 PC 캡처로 채웠습니다${miss ? ` · ${miss}곳은 로드뷰를 못 찾아 그대로` : ''} · 앨범 갱신`);
+}
+$('chipFill').onclick = () => fillPhoneShots();
 $('bShot').onclick = capture;
 $('bPanoShot').onclick = capture;
 $('slTidy').onclick = () => tidyShotsByCountry();
@@ -4697,7 +4783,7 @@ const ctyCache = new Map();
 function ctyOf(lat, lng) { const k = lat.toFixed(4) + ',' + lng.toFixed(4); let c = ctyCache.get(k); if (c === undefined) { c = countryAt(lat, lng) || '나라 미정'; ctyCache.set(k, c); } return c; }
 const ctyF = () => lsGet('kvt_rcty') || '';
 function ptsInCty(a, c) { if (!c) return true; if (!a || !a.length) return false; const step = Math.max(1, Math.floor(a.length / 12)); for (let i = 0; i < a.length; i += step) if (ctyOf(+a[i][0], +a[i][1]) === c) return true; return ctyOf(+a[a.length - 1][0], +a[a.length - 1][1]) === c; }
-function rebuildShotMarkers() { if (infoWin) infoWin.close(); shotMarkers.forEach(m => m.setMap(null)); shotMarkers = []; shots.forEach(addShotMarker); if (!FLOAT) drawVids(); }
+function rebuildShotMarkers() { if (infoWin) infoWin.close(); shotMarkers.forEach(m => m.setMap(null)); shotMarkers = []; shots.forEach(addShotMarker); if (!FLOAT) { drawVids(); updFillChip(); } }
 async function refreshAlbum() {   // 폴더가 이미 허락돼 있으면 캡처 앨범.html을 다시 만듦 (묻지 않음)
   try {
     if (!FS_OK) return; const dir = await readyDir(); if (!dir) return;
