@@ -457,7 +457,7 @@
   <input id="slSearch" type="search" placeholder="메모·주소·날짜로 찾기 (예: 강가, 일본, 2026-12)" autocomplete="off">
   <div id="slItems"></div>
   <div class="slNote"><button id="slTidy" title="예전 캡처(레이어 폴더)를 캡처화면\나라 폴더로 옮기고, 예전 캡처 앨범.html 지우기">📦 예전 캡처를 나라 폴더로 정리</button> 새 캡처는 캡처화면\<b>나라</b> 폴더에, 앨범은 캡처화면\<b>나라_앨범(레이어).html</b>로 저장됩니다.</div>
-  <div class="slNote">메모를 고쳐도 PC에 저장된 사진 파일 이름은 그대로입니다(지도·목록·앨범의 메모만 바뀜). 지워도 사진 파일은 지워지지 않습니다.</div>
+  <div class="slNote">✏️ 메모를 고치면 사진 아래 띠·파일 이름·앨범도 함께 바뀝니다. 지워도 사진 파일은 지워지지 않습니다.</div>
 </div></div>
 <script>
 // =====================================================================
@@ -1122,10 +1122,18 @@ window.initApp = async function () {
   $('oCover').onchange = () => coverage.setMap($('oCover').checked ? map : null);
   $('oFollow').onchange = () => { if ($('oFollow').checked && pano.getPosition()) map.panTo(pano.getPosition()); };
   if (window.__appInitHook) window.__appInitHook();   // 카카오 앱이 덧붙이는 준비
+  if (!FLOAT && new URLSearchParams(location.search).get('memo') === 'edit') setTimeout(async () => {   // 앨범의 ✏️ 메모 고치기
+    const qq = new URLSearchParams(location.search), la = +qq.get('lat'), lo = +qq.get('lng');
+    const sh = shots.filter(x => !isVid(x) && Math.abs(x.lat - la) < 2e-6 && Math.abs(x.lng - lo) < 2e-6).sort((a, b) => (b.file ? 1 : 0) - (a.file ? 1 : 0))[0];
+    history.replaceState(null, '', location.pathname + location.search.replace(/&memo=edit/, ''));
+    if (!sh) { toast('이 캡처의 기록을 찾지 못했습니다'); return; }
+    const v = prompt(`메모를 고쳐 주세요 (비우면 메모 없음)\n${sh.addr || ''}\n사진 아래 띠와 파일 이름, 앨범도 함께 바뀝니다`, sh.memo || '');
+    if (v !== null) await changeShotMemo(sh, v);
+  }, 1500);
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-22i';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
+const APP_VER = '2026-12-22j';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(location.search).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
 const fsend = m => { try { if (FCH) FCH.postMessage(m); } catch (e) {} };
@@ -1933,13 +1941,19 @@ function askMemo() {
 let capFs = false;   // 캡처 중 잠깐 풀린 전체화면은 끝난 것으로 보지 않음
 // 캡처 한 장 그리기: 화면 사진에서 로드뷰 부분만 잘라 아래 띠(좌표·메모·주소·날짜·방향)를 붙임
 async function drawCapture(frame, { lat, lng, memo, placeTxt, when, heading }) {
-  const pov = { heading };
   const r = $('pano').getBoundingClientRect(), k = frame.width / window.innerWidth;
   const sw = Math.round(r.width * k), sh = Math.round(r.height * k);
   const strip = Math.max(70, Math.round(sw * 0.05));
   const cv = document.createElement('canvas'); cv.width = sw; cv.height = sh + strip;
   const g = cv.getContext('2d');
   g.drawImage(frame, Math.round(r.left * k), Math.round(r.top * k), sw, sh, 0, 0, sw, sh);
+  drawStrip(g, sw, sh, strip, { lat, lng, memo, placeTxt, when, heading });
+  return await new Promise(ok => cv.toBlob(ok, 'image/png'));
+}
+// 사진 아래 띠: 좌표·메모 / 주소·날짜·방향 / 저작권
+function drawStrip(g, sw, sh, strip, { lat, lng, memo, placeTxt, when, heading }) {
+  const pov = { heading: heading || 0 };
+  g.textAlign = 'left';
   g.fillStyle = '#14161d'; g.fillRect(0, sh, sw, strip);
   const f1 = Math.round(strip * 0.34), f2 = Math.round(strip * 0.25);
   g.fillStyle = '#fff'; g.font = `bold ${f1}px "Malgun Gothic", sans-serif`; g.textBaseline = 'middle';
@@ -1948,8 +1962,6 @@ async function drawCapture(frame, { lat, lng, memo, placeTxt, when, heading }) {
   g.fillText(`${placeTxt ? placeTxt + '  ·  ' : ''}${when}  ·  바라본 방향 ${Math.round(((pov.heading % 360) + 360) % 360)}°`, Math.round(strip * 0.25), sh + strip * 0.74);
   g.textAlign = 'right'; g.fillStyle = '#8a92a3';
   g.fillText('Roadview © Kakao', sw - Math.round(strip * 0.25), sh + strip * 0.36);
-
-  return await new Promise(ok => cv.toBlob(ok, 'image/png'));
 }
 // 캡처 파일 저장: 캡처화면\나라(카카오는 시·도)\이름.png  (폴더가 없으면 다운로드)
 async function storeCapture(blob, { lat, lng, memo, placeTxt }, dir) {
@@ -1981,6 +1993,44 @@ async function storeCapture(blob, { lat, lng, memo, placeTxt }, dir) {
     setTimeout(() => URL.revokeObjectURL(a.href), 3000);
   }
   return { file, stem, pendingPage, savedIn, albumDir, capCty };
+}
+// ✏️ 메모 고치기: 기록 + 사진 아래 띠 + 파일 이름(＜메모＞) + 같은 이름 html + 앨범까지 함께
+const shotStem = (sh, memo) => (sh.addr ? sh.addr + ' ' : '') + `[${(+sh.lat).toFixed(6)}, ${(+sh.lng).toFixed(6)}]` + (memo ? ` ＜${memo}＞` : '');
+async function changeShotMemo(sh, v) {
+  const memo = cleanName(v).slice(0, 60); if (memo === (sh.memo || '')) return;
+  const L = shotLayer(sh) || layers[0];
+  const hasFile = FS_OK && isOwnShot(sh) && !sh.phone && sh.inFolder !== false && sh.file && /\.png$/i.test(sh.file);
+  let note = '';
+  if (hasFile) {
+    let dir = await readyDir(); if (!dir) dir = await askConnect();
+    if (dir) {
+      try {
+        const root = await capRoot(dir); await healShotDirs(root);
+        const sub = sh.dir ? await root.getDirectoryHandle(sh.dir) : root;
+        const old = await (await sub.getFileHandle(sh.file)).getFile();
+        const bmp = await createImageBitmap(old), W = bmp.width, H = bmp.height;
+        const strip = Math.max(70, Math.round(W * 0.05)), ph = H - strip;
+        const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+        g.drawImage(bmp, 0, 0);
+        drawStrip(g, W, ph, strip, { lat: +sh.lat, lng: +sh.lng, memo, placeTxt: sh.addr || '', when: sh.when || '', heading: sh.heading || 0 });
+        const blob = await new Promise(ok => cv.toBlob(ok, 'image/png'));
+        const base = shotStem(sh, memo); let stem = base;
+        for (let n = 2; n < 100; n++) { if (stem + '.png' === sh.file) break; try { await sub.getFileHandle(stem + '.png'); stem = `${base} (${n})`; } catch (e) { break; } }
+        const nf = stem + '.png', np = stem + '.html';
+        const w = await (await sub.getFileHandle(nf, { create: true })).createWritable(); await w.write(blob); await w.close();
+        if (nf !== sh.file) { try { await sub.removeEntry(sh.file); } catch (e) {} }
+        if (sh.page && sh.page !== np) { try { await sub.removeEntry(sh.page); } catch (e) {} }
+        sh.file = nf; sh.page = np; sh.memo = memo;
+        await writePhotoPage(sub, np, sh).catch(console.error);
+        note = ' · 사진 띠와 파일 이름도 바꿨습니다';
+      } catch (err) { console.warn(err); note = ' · ⚠ 사진 파일은 못 바꿨습니다 (' + err.message + ')'; }
+    } else note = ' · 폴더가 연결되지 않아 사진 파일은 그대로';
+  }
+  sh.memo = memo;
+  await saveShots(); markLayer(L.id);
+  const d = FS_OK && await readyDir(); if (d) await writeAlbums(await capRoot(d)).catch(console.error);
+  if ($('slItems')) renderShotList();
+  toast(`✏️ 메모를 '${memo || '(없음)'}'(으)로 고쳤습니다${note} · 열어 둔 앨범은 새로고침(F5)하세요`);
 }
 async function capture() {
   if (!pano || !pano.getPosition()) return;
@@ -2162,7 +2212,7 @@ async function writePhotoPage(dir, name, sh) {
 img{max-width:100%;max-height:86vh;display:block;margin:0 auto;cursor:pointer} p{margin:10px} a{color:#8ab4f8}</style></head><body>
 <a href="${esc(g)}" title="카카오맵 로드뷰에서 이 장면 열기"><img src="${esc(encodeURIComponent(sh.file))}" alt="${esc(sh.file)}"></a>
 <p>${sh.memo ? '📝 <b>' + esc(sh.memo) + '</b> · ' : ''}<b>${esc(sh.addr || '')}</b> 📍 ${sh.lat.toFixed(6)}, ${sh.lng.toFixed(6)} · ${esc(sh.when)}<br>
-사진을 누르면 카카오맵에서 이 장면이 열립니다 · <a href="${esc(g)}">카카오맵에서 열기 ↗</a> · <a href="${esc(myViewerUrl(sh, 2))}">카카오뷰서광풍앱에서 열기</a> · <a href="${esc(webViewerUrl(sh))}">🌐 인터넷 앱에서 열기</a></p>
+사진을 누르면 카카오맵에서 이 장면이 열립니다 · <a href="${esc(g)}">카카오맵에서 열기 ↗</a> · <a href="${esc(myViewerUrl(sh, 2))}">카카오뷰서광풍앱에서 열기</a> · <a href="${esc(webViewerUrl(sh))}">🌐 인터넷 앱에서 열기</a> · <a href="${esc(myViewerUrl(sh, 2) + '&memo=edit')}">✏️ 메모 고치기</a></p>
 </body></html>`;
   const fh = await dir.getFileHandle(name, { create: true });
   const w = await fh.createWritable(); await w.write(html); await w.close();
@@ -2216,7 +2266,8 @@ async function writeAlbum(dir, src0, isRoot, title, fname) {
     <figcaption>${sh.memo ? '📝 <b>' + esc(sh.memo) + '</b><br>' : ''}<b>${esc(sh.addr || sh.when)}</b>${sh.addr ? ' · ' + esc(sh.when) : ''}<br>
       📍 ${sh.lat.toFixed(6)}, ${sh.lng.toFixed(6)}<br>
       <a href="${esc(gmapsPanoUrl(sh))}" target="_blank">카카오맵에서 열기 ↗</a> ·
-      <a href="${esc(myViewerUrl(sh, isRoot ? 1 : 2))}">카카오뷰서광풍앱에서 열기</a> · <a href="${esc(webViewerUrl(sh))}">🌐 인터넷 앱</a></figcaption>
+      <a href="${esc(myViewerUrl(sh, isRoot ? 1 : 2))}">카카오뷰서광풍앱에서 열기</a> · <a href="${esc(webViewerUrl(sh))}">🌐 인터넷 앱</a><br>
+      <a href="${esc(myViewerUrl(sh, isRoot ? 1 : 2) + '&memo=edit')}" title="앱이 열리면서 메모를 묻고, 사진 띠·파일 이름·앨범을 함께 고칩니다">✏️ 메모 고치기</a></figcaption>
   </figure>`).join('');
   const html = `<!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><title>${esc(title ? title + ' 앨범' : '캡처 앨범')}</title>
@@ -4823,9 +4874,9 @@ function renderShotList() {
     };
     b.appendChild(mv);
     mk('✏️ 메모 고치기', async () => {
-      const v = prompt('메모를 고쳐 주세요 (비우면 메모 없음)', sh.memo || '');
+      const v = prompt('메모를 고쳐 주세요 (비우면 메모 없음)\n사진 아래 띠와 파일 이름도 함께 바뀝니다', sh.memo || '');
       if (v === null) return;
-      sh.memo = cleanName(v).slice(0, 60); await saveShots(); renderShotList(); toast('메모를 고쳤습니다');
+      await changeShotMemo(sh, v);
     });
     if (sh.phone && isOwnShot(sh)) mk(sh.photo ? '🖼 사진 바꾸기' : '🖼 사진 넣기', () => pickPhotoFor(sh));
     mk('🗑 지우기', async () => {
