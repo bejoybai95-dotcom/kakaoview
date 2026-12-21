@@ -1122,7 +1122,7 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-22c';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
+const APP_VER = '2026-12-22d';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(location.search).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
 const fsend = m => { try { if (FCH) FCH.postMessage(m); } catch (e) {} };
@@ -1903,6 +1903,7 @@ async function askConnect() {
         if (h && (await h.requestPermission({ mode: 'readwrite' })) === 'granted') d = h;
         if (!d) d = await pickDir();
         $('connect').style.display = 'none'; done(d);
+        if (d) setTimeout(() => fixAlbumLinksOnce(), 1500);   // 폴더가 연결되면 예전 앨범도 한 번 바로잡기
       } catch (err) {
         if (err.name !== 'AbortError') alert('폴더를 연결하지 못했습니다: ' + err.message);
       }
@@ -2083,7 +2084,26 @@ const fsSafe = t => String(t || '나라 미정').replace(/[\\/:*?"<>|]/g, '_').r
 const albumName = (cty, lname) => `${fsSafe(cty)}_앨범(${fsSafe(lname)}).html`;
 // 캡처를 나누는 폴더 이름: 구글 앱 = 나라 (카카오 앱은 시·도로 바꿔 씀)
 const capGroupOf = sh => capGroupOfK(sh);
+// 사진 파일이 실제로 있는 폴더를 찾아 기록을 바로잡음 (예전 캡처는 폴더 기록이 비어 있거나 틀린 경우가 있음)
+async function healShotDirs(root) {
+  const where = new Map();   // 파일 이름 → 들어 있는 폴더 ('' = 캡처화면 바로 안)
+  try {
+    for await (const [n, h] of root.entries()) {
+      if (h.kind === 'file') { if (!where.has(n)) where.set(n, ''); continue; }
+      try { for await (const [m, hh] of h.entries()) if (hh.kind === 'file' && !where.has(m)) where.set(m, n); } catch (e) {}
+    }
+  } catch (e) { return 0; }
+  let fixed = 0;
+  shots.forEach(sh => {
+    if (isVid(sh) || sh.phone || sh.inFolder === false || !sh.file || !isOwnShot(sh)) return;
+    const d = where.get(sh.file); if (d === undefined) return;
+    if ((sh.dir || '') !== d) { sh.dir = d; fixed++; }
+  });
+  if (fixed) await DB.setSetting('shots', shots).catch(() => {});
+  return fixed;
+}
 async function writeAlbums(root) {
+  await healShotDirs(root);
   const groups = new Map();
   shots.forEach(sh => {
     if (isVid(sh)) return;
@@ -3451,12 +3471,13 @@ async function syncPhotosDown() {   // GitHub → PC 캡처 폴더 (맞추기 �
 }
 // 예전에 만든 앨범·사진 페이지의 '카카오뷰서광풍앱에서 열기' 주소 고치기 (한 번)
 async function fixAlbumLinksOnce() {
-  if (FLOAT || !FS_OK || lsGet('kvt_albumV') === '2') return;
+  if (FLOAT || !FS_OK || lsGet('kvt_albumV') === '3') return;
   const dir = await readyDir(); if (!dir) return;
   try {
     const root = await capRoot(dir);
+    await healShotDirs(root);
     for (const sh of shots) if (sh.page && sh.dir && isOwnShot(sh)) { try { await writePhotoPage(await root.getDirectoryHandle(sh.dir), sh.page, sh); } catch (e) {} }
-    await writeAlbums(root); lsSet('kvt_albumV', '2');
+    await writeAlbums(root); lsSet('kvt_albumV', '3');
   } catch (e) { console.warn(e); }
 }
 function syncInit() {
@@ -4012,6 +4033,7 @@ async function tidyShotsByCountry() {
   if (!FS_OK) { alert('PC 크롬에서 폴더를 연결해야 할 수 있습니다'); return; }
   const dir = await readyDir() || await askConnect(); if (!dir) return;
   const root = await capRoot(dir);
+  await healShotDirs(root);
   const todo = shots.filter(sh => !isVid(sh) && isOwnShot(sh) && !sh.phone && sh.inFolder !== false && (sh.dir || '') !== capGroupOf(sh));
   const olds = new Set(shots.map(sh => sh.dir).filter(Boolean));
   if (!confirm(`예전 캡처 ${todo.length}장을 '${CAP_DIR}' 안 나라별 폴더로 옮기고,\n예전 '캡처 앨범.html'(캡처화면 안과 레이어 폴더 안)을 지울까요?\n\n새 앨범은 '나라_앨범(레이어).html'로 캡처화면 폴더에 만들어집니다.`)) return;
