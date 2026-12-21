@@ -1124,16 +1124,23 @@ window.initApp = async function () {
   if (window.__appInitHook) window.__appInitHook();   // 카카오 앱이 덧붙이는 준비
   if (!FLOAT && new URLSearchParams(location.search).get('memo') === 'edit') setTimeout(async () => {   // 앨범의 ✏️ 메모 고치기
     const qq = new URLSearchParams(location.search), la = +qq.get('lat'), lo = +qq.get('lng');
-    const sh = shots.filter(x => !isVid(x) && Math.abs(x.lat - la) < 2e-6 && Math.abs(x.lng - lo) < 2e-6).sort((a, b) => (b.file ? 1 : 0) - (a.file ? 1 : 0))[0];
     history.replaceState(null, '', location.pathname + location.search.replace(/&memo=edit/, ''));
-    if (!sh) { toast('이 캡처의 기록을 찾지 못했습니다'); return; }
+    // 기록이 늦게 불러와질 수 있으니 최대 20초까지 기다리며 찾기 (좌표가 가장 가까운 사진, 약 3m 안)
+    const dm = x => Math.hypot((+x.lat - la) * 111320, (+x.lng - lo) * 111320 * Math.cos(la * Math.PI / 180));
+    let sh = null, best = Infinity, n = 0;
+    for (let t = 0; t < 40 && !sh; t++) {
+      const c = shots.filter(x => !isVid(x) && isFinite(+x.lat)); n = c.length; best = Infinity;
+      for (const x of c) { const d = dm(x); if (d < best - 1e-9 || (Math.abs(d - best) < 1e-9 && x.file && !sh?.file)) { best = d; if (d < 3) sh = x; } }
+      if (!sh) await new Promise(r => setTimeout(r, 500));
+    }
+    if (!sh) { console.warn('memo edit: no shot', la, lo, n, best); alert(`이 캡처의 기록을 찾지 못했습니다.\n(이 브라우저의 기록 ${n}개 · 가장 가까운 기록 ${isFinite(best) ? Math.round(best) + 'm' : '없음'})\n📋 캡처·기록 목록에서 ✏️ 메모 고치기를 써 주세요.`); return; }
     const v = prompt(`메모를 고쳐 주세요 (비우면 메모 없음)\n${sh.addr || ''}\n사진 아래 띠와 파일 이름, 앨범도 함께 바뀝니다`, sh.memo || '');
     if (v !== null) await changeShotMemo(sh, v);
   }, 1500);
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-22l';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
+const APP_VER = '2026-12-22m';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(location.search).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
 const fsend = m => { try { if (FCH) FCH.postMessage(m); } catch (e) {} };
