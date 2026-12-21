@@ -210,7 +210,7 @@
   /* 로드뷰 위 버튼(▶ 자동 전진 · 📷 캡처 · ⇆ 배치) — 구글 전체화면 버튼 아래 */
   #panoBtns { position: absolute; top: 10px; right: calc(var(--side) + 10px); z-index: 5; display: flex; flex-direction: column; gap: 8px; }
   #panoBtns { max-height: calc(100% - 170px); flex-wrap: wrap-reverse; align-content: flex-start; pointer-events: none; } #panoBtns > * { pointer-events: auto; }   /* 아래쪽은 ▶ 큰 버튼 자리 */   /* 화면이 낮으면 버튼이 옆 줄로 */
-  body.stack #panoBtns { right: 10px; top: 48px; max-height: calc(var(--top) - 170px); }   /* 폰: 위쪽 표시줄 아래부터 */
+  body.stack #panoBtns { right: 10px; top: 48px; max-height: calc(var(--top) - 130px); }   /* 폰: 위쪽 표시줄 아래부터 */
   #panoBtns button { width: 40px; height: 40px; border: 0; border-radius: 4px; padding: 0; background: rgba(20,22,30,.72); color: #fff; font-size: 18px; cursor: pointer; }
   #panoBtns button.on { background: #1a73e8; }
   body.shooting #panoBtns, body.shooting #bPanoDrive { visibility: hidden; }
@@ -220,7 +220,7 @@
   #bPanoDrive.on { background: rgba(217,48,37,.9); }
   #bPanoDrive:active { transform: scale(.96); }
   #app > #bPanoDrive { display: none; }   /* 로드뷰가 준비되면 그 안 오른쪽 아래로 옮김 */
-  body.stack #bPanoDrive { width: 96px; height: 96px; margin: 0 10px 10px 0; } body.stack #bPanoDrive .dI { font-size: 42px; } body.stack #bPanoDrive .dT { font-size: 14px; }
+  body.stack #bPanoDrive { width: 68px; height: 68px; margin: 0 8px 8px 0; border-width: 2px; background: rgba(26,115,232,.45); border-color: rgba(255,255,255,.6); box-shadow: 0 2px 8px rgba(0,0,0,.25); } body.stack #bPanoDrive.on { background: rgba(217,48,37,.45); } body.stack #bPanoDrive .dI { font-size: 30px; } body.stack #bPanoDrive .dT { font-size: 12px; }   /* 폰: 작고 더 투명하게 */
   .shotMemo.kmemo { position: static; transform: translateX(16px); }
   .shotMemo { position: absolute; transform: translateY(-50%); cursor: pointer; color: #1d2433; font: bold 12px/1.4 sans-serif; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 3px 8px; border-radius: 12px;
               background: rgba(255,255,255,.95); border: 1px solid #1a73e8; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
@@ -1123,7 +1123,7 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-22e';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
+const APP_VER = '2026-12-22f';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(location.search).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
 const fsend = m => { try { if (FCH) FCH.postMessage(m); } catch (e) {} };
