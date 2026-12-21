@@ -220,7 +220,9 @@
   #bPanoDrive.on { background: rgba(217,48,37,.9); }
   #bPanoDrive:active { transform: scale(.96); }
   #app > #bPanoDrive { display: none; }   /* 로드뷰가 준비되면 그 안 오른쪽 아래로 옮김 */
-  body.stack #bPanoDrive { width: 68px; height: 68px; margin: 0 8px 8px 0; border-width: 2px; background: transparent; border-color: rgba(255,255,255,.45); box-shadow: none; text-shadow: 0 1px 4px rgba(0,0,0,.75); } body.stack #bPanoDrive.on { background: transparent; } body.stack #bPanoDrive .dI { font-size: 34px; } body.stack #bPanoDrive .dT { display: none; }   /* 폰: 작고 더 투명하게 */
+  @media (pointer: coarse) {   /* 폰·태블릿(손가락): 작고 투명한 ▶만 (펼친 폴드처럼 좌우 배치여도) */
+  #bPanoDrive { width: 68px; height: 68px; margin: 0 8px 8px 0; border-width: 2px; background: transparent !important; border-color: rgba(255,255,255,.45); box-shadow: none; text-shadow: 0 1px 4px rgba(0,0,0,.75) !important; } #bPanoDrive.on { background: transparent !important; } #bPanoDrive .dI { font-size: 34px !important; } #bPanoDrive .dT { display: none; }
+  }
   .shotMemo.kmemo { position: static; transform: translateX(16px); }
   .shotMemo { position: absolute; transform: translateY(-50%); cursor: pointer; color: #1d2433; font: bold 12px/1.4 sans-serif; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 3px 8px; border-radius: 12px;
               background: rgba(255,255,255,.95); border: 1px solid #1a73e8; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
@@ -1123,7 +1125,7 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-22h';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
+const APP_VER = '2026-12-22i';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(location.search).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
 const fsend = m => { try { if (FCH) FCH.postMessage(m); } catch (e) {} };
