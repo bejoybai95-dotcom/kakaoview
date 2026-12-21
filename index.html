@@ -809,6 +809,8 @@ function KSHIM_INSTALL() {
     _keepCtl() { if (this._ctlHost.parentNode !== this._div || this._div.lastChild !== this._ctlHost) this._div.appendChild(this._ctlHost); }
     _init() {   // 처음 로드뷰가 보이게 된 때 (카카오가 'init'을 안 보낼 때도 있어서 여러 길로 부름)
       if (this._ready) return;
+      let p = null; try { p = this._k.getPosition(); } catch (e) {}
+      if (!p || !isFinite(p.getLat())) { this._kick(); return; }   // 위치가 아직 없으면 조금 뒤에 다시
       this._ready = true; this._st = 'OK'; this._keepCtl();
       const id = this._k.getPanoId(); this._id = id != null && id !== false ? String(id) : this._id;
       if (this._povWait) { const p = this._povWait; this._povWait = null; this.setPov(p); }
@@ -818,6 +820,7 @@ function KSHIM_INSTALL() {
       clearInterval(this._kt); let n = 0;
       this._kt = setInterval(() => {
         n++; let id = null, p = null; try { id = this._k.getPanoId(); p = this._k.getPosition(); } catch (e) {}
+        if (p && !(isFinite(p.getLat()) && isFinite(p.getLng()))) p = null;   // 아직 다 안 그려졌으면 위치가 비어 있음
         if (id && p) {
           if (!this._ready) this._init();
           else if (String(id) !== this._id || !this._pos || Math.abs(p.getLat() - this._pos.lat()) > 1e-7 || Math.abs(p.getLng() - this._pos.lng()) > 1e-7) { this._id = String(id); this._fire('pano_changed'); this._onPos(); }
@@ -826,7 +829,7 @@ function KSHIM_INSTALL() {
       }, 250);
     }
     _onPos() {
-      const p = this._k.getPosition(); if (!p) return;
+      const p = this._k.getPosition(); if (!p || !isFinite(p.getLat()) || !isFinite(p.getLng())) { this._kick(); return; }
       this._pos = fromK(p); if (this._id) hints.set(this._id, this._pos);
       this._fire('position_changed'); this._locSoon();
     }
