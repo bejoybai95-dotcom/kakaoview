@@ -457,7 +457,7 @@
   <input id="slSearch" type="search" placeholder="메모·주소·날짜로 찾기 (예: 강가, 일본, 2026-12)" autocomplete="off">
   <div id="slItems"></div>
   <div class="slNote"><button id="slTidy" title="예전 캡처(레이어 폴더)를 캡처화면\나라 폴더로 옮기고, 예전 캡처 앨범.html 지우기">📦 예전 캡처를 나라 폴더로 정리</button> 새 캡처는 캡처화면\<b>나라</b> 폴더에, 앨범은 캡처화면\<b>나라_앨범(레이어).html</b>로 저장됩니다.</div>
-  <div class="slNote">✏️ 메모를 고치면 사진 아래 띠·파일 이름·앨범도 함께 바뀝니다. 지워도 사진 파일은 지워지지 않습니다.</div>
+  <div class="slNote">✏️ 메모를 고치면 앱과 앨범의 메모 글이 바뀝니다(사진 파일 이름은 그대로). 지워도 사진 파일은 지워지지 않습니다.</div>
 </div></div>
 <script>
 // =====================================================================
@@ -1140,7 +1140,7 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-22p';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
+const APP_VER = '2026-12-22q';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(location.search).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
 const fsend = m => { try { if (FCH) FCH.postMessage(m); } catch (e) {} };
@@ -2013,7 +2013,7 @@ function memoBox(sh, msg) {
     } else {
       box.innerHTML = `<b>✏️ 메모 고치기</b><div style="color:#666;font-size:12px;margin:2px 0 8px">${esc(sh.addr || '')} · ${esc(sh.when || '')}</div>
         <input data-in maxlength="60" style="width:100%;box-sizing:border-box;padding:8px;font-size:15px;border:2px solid #1a73e8;border-radius:8px">
-        <div style="color:#888;font-size:12px;margin-top:6px">비우면 메모 없음 · 사진 아래 글씨와 파일 이름, 앨범도 함께 바뀝니다</div>
+        <div style="color:#888;font-size:12px;margin-top:6px">비우면 메모 없음 · 앱과 앨범의 메모 글만 바뀝니다 (사진 파일 이름은 그대로)</div>
         <div style="text-align:right;margin-top:12px"><button data-no style="padding:6px 14px;margin-right:6px">취소</button><button data-ok style="padding:6px 18px;background:#1a73e8;color:#fff;border:0;border-radius:6px">저장</button></div>`;
     }
     bg.appendChild(box); document.body.appendChild(bg);
@@ -2027,41 +2027,25 @@ function memoBox(sh, msg) {
 }
 // ✏️ 메모 고치기: 기록 + 사진 아래 띠 + 파일 이름(＜메모＞) + 같은 이름 html + 앨범까지 함께
 const shotStem = (sh, memo) => (sh.addr ? sh.addr + ' ' : '') + `[${(+sh.lat).toFixed(6)}, ${(+sh.lng).toFixed(6)}]` + (memo ? ` ＜${memo}＞` : '');
-async function changeShotMemo(sh, v) {
+async function changeShotMemo(sh, v) {   // 메모 글만 바꿈 (사진 파일·파일 이름은 그대로)
   const memo = cleanName(v).slice(0, 60); if (memo === (sh.memo || '')) return;
   const L = shotLayer(sh) || layers[0];
-  const hasFile = FS_OK && isOwnShot(sh) && !sh.phone && sh.inFolder !== false && sh.file && /\.png$/i.test(sh.file);
-  let note = '';
-  if (hasFile) {
-    let dir = await readyDir(); if (!dir) dir = await askConnect();
-    if (dir) {
-      try {
-        const root = await capRoot(dir); await healShotDirs(root);
-        const sub = sh.dir ? await root.getDirectoryHandle(sh.dir) : root;
-        const old = await (await sub.getFileHandle(sh.file)).getFile();
-        const bmp = await createImageBitmap(old), W = bmp.width, H = bmp.height;
-        const strip = Math.max(70, Math.round(W * 0.05)), ph = H - strip;
-        const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
-        g.drawImage(bmp, 0, 0);
-        drawStrip(g, W, ph, strip, { lat: +sh.lat, lng: +sh.lng, memo, placeTxt: sh.addr || '', when: sh.when || '', heading: sh.heading || 0 });
-        const blob = await new Promise(ok => cv.toBlob(ok, 'image/png'));
-        const base = shotStem(sh, memo); let stem = base;
-        for (let n = 2; n < 100; n++) { if (stem + '.png' === sh.file) break; try { await sub.getFileHandle(stem + '.png'); stem = `${base} (${n})`; } catch (e) { break; } }
-        const nf = stem + '.png', np = stem + '.html';
-        const w = await (await sub.getFileHandle(nf, { create: true })).createWritable(); await w.write(blob); await w.close();
-        if (nf !== sh.file) { try { await sub.removeEntry(sh.file); } catch (e) {} }
-        if (sh.page && sh.page !== np) { try { await sub.removeEntry(sh.page); } catch (e) {} }
-        sh.file = nf; sh.page = np; sh.memo = memo;
-        await writePhotoPage(sub, np, sh).catch(console.error);
-        note = ' · 사진 띠와 파일 이름도 바꿨습니다';
-      } catch (err) { console.warn(err); note = ' · ⚠ 사진 파일은 못 바꿨습니다 (' + err.message + ')'; }
-    } else note = ' · 폴더가 연결되지 않아 사진 파일은 그대로';
-  }
   sh.memo = memo;
   await saveShots(); markLayer(L.id);
-  const d = FS_OK && await readyDir(); if (d) await writeAlbums(await capRoot(d)).catch(console.error);
+  let note = '';
+  if (FS_OK) {
+    let dir = await readyDir();
+    if (!dir && isOwnShot(sh) && sh.file) dir = await askConnect();
+    if (dir) {
+      try {
+        const root = await capRoot(dir);
+        if (sh.page && isOwnShot(sh)) { try { await writePhotoPage(sh.dir ? await root.getDirectoryHandle(sh.dir) : root, sh.page, sh); } catch (e) {} }
+        await writeAlbums(root); note = ' · 앨범에도 반영 (열어 둔 앨범은 F5)';
+      } catch (e) { console.error(e); }
+    }
+  }
   if ($('slItems')) renderShotList();
-  toast(`✏️ 메모를 '${memo || '(없음)'}'(으)로 고쳤습니다${note} · 열어 둔 앨범은 새로고침(F5)하세요`);
+  toast(`✏️ 메모를 '${memo || '(없음)'}'(으)로 고쳤습니다${note}`);
 }
 async function capture() {
   if (!pano || !pano.getPosition()) return;
@@ -2299,7 +2283,7 @@ async function writeAlbum(dir, src0, isRoot, title, fname) {
       📍 ${sh.lat.toFixed(6)}, ${sh.lng.toFixed(6)}<br>
       <a href="${esc(gmapsPanoUrl(sh))}" target="_blank">카카오맵에서 열기 ↗</a> ·
       <a href="${esc(myViewerUrl(sh, isRoot ? 1 : 2))}">카카오뷰서광풍앱에서 열기</a> · <a href="${esc(webViewerUrl(sh))}">🌐 인터넷 앱</a><br>
-      <a href="${esc(editUrl(sh, isRoot ? 1 : 2))}" title="앱이 열리면서 메모를 묻고, 사진 띠·파일 이름·앨범을 함께 고칩니다">✏️ 메모 고치기</a></figcaption>
+      <a href="${esc(editUrl(sh, isRoot ? 1 : 2))}" title="앱이 열리면서 메모를 묻고, 앨범의 메모 글을 고칩니다">✏️ 메모 고치기</a></figcaption>
   </figure>`).join('');
   const html = `<!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><title>${esc(title ? title + ' 앨범' : '캡처 앨범')}</title>
