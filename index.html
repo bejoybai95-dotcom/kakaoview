@@ -1131,7 +1131,7 @@ window.initApp = async function () {
     for (let t = 0; t < 40 && !sh; t++) {
       const c = shots.filter(x => !isVid(x) && isFinite(+x.lat)); n = c.length; best = Infinity;
       for (const x of c) { const d = dm(x); if (d < best - 1e-9 || (Math.abs(d - best) < 1e-9 && x.file && !sh?.file)) { best = d; if (d < 3) sh = x; } }
-      if (!sh) await new Promise(r => setTimeout(r, 500));
+      if (!sh) { toast(`✏️ 메모 고칠 사진 찾는 중… (기록 ${n}개 · 가장 가까운 ${isFinite(best) ? Math.round(best) + 'm' : '없음'})`); if (n && t >= 6) break; await new Promise(r => setTimeout(r, 500)); }
     }
     if (!sh) { console.warn('memo edit: no shot', la, lo, n, best); alert(`이 캡처의 기록을 찾지 못했습니다.\n(이 브라우저의 기록 ${n}개 · 가장 가까운 기록 ${isFinite(best) ? Math.round(best) + 'm' : '없음'})\n📋 캡처·기록 목록에서 ✏️ 메모 고치기를 써 주세요.`); return; }
     const v = prompt(`메모를 고쳐 주세요 (비우면 메모 없음)\n${sh.addr || ''}\n사진 아래 띠와 파일 이름, 앨범도 함께 바뀝니다`, sh.memo || '');
@@ -1140,7 +1140,7 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-22m';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
+const APP_VER = '2026-12-22n';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(location.search).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
 const fsend = m => { try { if (FCH) FCH.postMessage(m); } catch (e) {} };
