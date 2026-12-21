@@ -336,12 +336,35 @@ function KSHIM_INSTALL() {
       super();
       this._div = div; this._st = 'LOADING'; this._ready = false; this._pos = null; this._id = null; this._povWait = o.pov || null; this._loc = null; this._locAt = null;
       this._k = new K.Roadview(div);
-      this.controls = makeControls(div, 20);
-      K.event.addListener(this._k, 'init', () => { this._ready = true; this._st = 'OK'; if (this._povWait) { const p = this._povWait; this._povWait = null; this.setPov(p); } this._fire('status_changed'); this._onPos(); });
-      K.event.addListener(this._k, 'panoid_changed', () => { const id = this._k.getPanoId(); this._id = id != null ? String(id) : null; this._st = 'OK'; this._fire('pano_changed'); });
-      K.event.addListener(this._k, 'position_changed', () => this._onPos());
+      // 로드뷰가 그 칸 안을 새로 그리면서 위에 얹은 버튼을 지울 수 있어서, 버튼 칸은 따로 두고 없어지면 다시 붙임
+      this._ctlHost = document.createElement('div'); this._ctlHost.className = 'krvCtl';
+      this._ctlHost.style.cssText = 'position:absolute;left:0;top:0;right:0;bottom:0;pointer-events:none;z-index:20';
+      this.controls = makeControls(this._ctlHost, 20); this._keepCtl();
+      if (window.MutationObserver) new MutationObserver(() => this._keepCtl()).observe(div, { childList: true });
+      K.event.addListener(this._k, 'init', () => this._init());
+      K.event.addListener(this._k, 'panoid_changed', () => { if (!this._ready) this._init(); const id = this._k.getPanoId(); this._id = id != null ? String(id) : null; this._st = 'OK'; this._fire('pano_changed'); this._keepCtl(); });
+      K.event.addListener(this._k, 'position_changed', () => { if (!this._ready) this._init(); else this._onPos(); });
       K.event.addListener(this._k, 'viewpoint_changed', () => this._fire('pov_changed'));
       if (o.position) this.setPosition(o.position);
+    }
+    _keepCtl() { if (this._ctlHost.parentNode !== this._div || this._div.lastChild !== this._ctlHost) this._div.appendChild(this._ctlHost); }
+    _init() {   // 처음 로드뷰가 보이게 된 때 (카카오가 'init'을 안 보낼 때도 있어서 여러 길로 부름)
+      if (this._ready) return;
+      this._ready = true; this._st = 'OK'; this._keepCtl();
+      const id = this._k.getPanoId(); this._id = id != null && id !== false ? String(id) : this._id;
+      if (this._povWait) { const p = this._povWait; this._povWait = null; this.setPov(p); }
+      this._fire('status_changed'); this._fire('pano_changed'); this._onPos();
+    }
+    _kick() {   // setPanoId 뒤 신호가 안 오면 직접 확인
+      clearInterval(this._kt); let n = 0;
+      this._kt = setInterval(() => {
+        n++; let id = null, p = null; try { id = this._k.getPanoId(); p = this._k.getPosition(); } catch (e) {}
+        if (id && p) {
+          if (!this._ready) this._init();
+          else if (String(id) !== this._id || !this._pos || Math.abs(p.getLat() - this._pos.lat()) > 1e-7 || Math.abs(p.getLng() - this._pos.lng()) > 1e-7) { this._id = String(id); this._fire('pano_changed'); this._onPos(); }
+          clearInterval(this._kt);
+        } else if (n > 40) clearInterval(this._kt);
+      }, 250);
     }
     _onPos() {
       const p = this._k.getPosition(); if (!p) return;
@@ -365,14 +388,14 @@ function KSHIM_INSTALL() {
       let id = await nearest(p, 50); if (!id) id = await nearest(p, 300);
       if (this._want !== p) return;   // 그사이 다른 곳을 눌렀으면 그만
       if (!id) { this._st = 'ZERO_RESULTS'; this._fire('status_changed'); return; }
-      hints.set(String(id), p); this._k.setPanoId(id, toK(p));
+      hints.set(String(id), p); this._k.setPanoId(id, toK(p)); this._kick();
     }
     getPano() { if (this._id) return this._id; const id = this._ready && this._k.getPanoId && this._k.getPanoId(); return id != null && id !== false ? String(id) : null; }
     setPano(id, hint) {
       if (id == null || id === '') return;
       const p = hint ? norm(hint) : hints.get(String(id)) || this._want || this._pos; if (!p) return;
       this._want = p; const nid = /^\d+$/.test(String(id)) ? +id : id;
-      this._k.setPanoId(nid, toK(p));
+      this._k.setPanoId(nid, toK(p)); this._kick();
     }
     getPov() { try { if (!this._ready) return this._povWait || { heading: 0, pitch: 0 }; const v = this._k.getViewpoint(); return { heading: v.pan, pitch: v.tilt, zoom: v.zoom }; } catch (e) { return { heading: 0, pitch: 0 }; } }
     setPov(p) {
