@@ -1,0 +1,169 @@
+
+// =====================================================================
+// 카카오뷰서광풍앱 전용 (구글 앱 코드 뒤에 붙음 — 같은 이름 함수는 이것이 씀)
+// =====================================================================
+// 캡처 폴더·앨범은 시·도별: 캡처화면\서울\…, 캡처화면\서울_앨범(레이어).html
+function capGroupNow(lat, lng) {
+  const loc = pano && pano.getLocation && pano.getLocation();
+  return fsSafe((loc && loc.sido) || '시도 미정');
+}
+const sidoFromAddr = a => { const parts = String(a || '').split(',').map(x => x.trim()).filter(x => x && x !== '대한민국'); return parts.length ? parts[0].split(/\s+/)[0] : ''; };
+function capGroupOfK(sh) { return fsSafe(sh.grp || sidoFromAddr(sh.addr) || '시도 미정'); }
+// 지도 위 HTML 이름표(📷 오른쪽 메모)
+function memoLabel(lat, lng, text, onClick) {
+  const el = document.createElement('div'); el.className = 'shotMemo kmemo'; el.textContent = text; el.title = text;
+  el.addEventListener('click', e => { e.stopPropagation(); onClick(); }); el.addEventListener('mousedown', e => e.stopPropagation());
+  const ov = new kakao.maps.CustomOverlay({ content: el, position: new kakao.maps.LatLng(lat, lng), xAnchor: 0, yAnchor: 0.5, zIndex: 41, clickable: true });
+  ov.setMap(map && map._k);
+  return { setMap: m => ov.setMap(m && m._k ? m._k : null), getMap: () => ov.getMap() };
+}
+// 지도 화면 좌표 → 위도·경도 (카카오 지도 좌표계로 정확히)
+function pxToLL(x, y) { const ll = map && map._ptToLL(x, y); return ll ? [ll.lat(), ll.lng()] : null; }
+
+// ---------- 자동 전진 (카카오 로드뷰는 '다음 칸 목록'이 없어서, 앞쪽 몇 지점의 가장 가까운 로드뷰로) ----------
+//   10m → 18m → 30m 앞, 각 거리에서 정면·좌우 20°·40°. 정면이 가본 길이면 15m 앞 좌우 60°·90°(옆길)에서 안 가본 길을 찾음
+let kStepping = false, kAfterStep = null;
+async function step() {
+  if (rf) { routeStep(); return; }
+  if (!pano || pano.getStatus() !== 'OK' || kStepping) return;
+  kStepping = true;
+  try {
+    const pos = pano.getPosition(); if (!pos) return;
+    const cur = pano.getPano(), h = pano.getPov().heading, lat = pos.lat(), lng = pos.lng();
+    const ring = async (d, offs) => (await Promise.all(offs.map(async o => {
+      const t = offset(lat, lng, h + o, d);
+      const id = await KSHIM.nearest(t.lat, t.lng, Math.max(6, Math.round(d * 0.6)));
+      return { o, t, id: id != null ? String(id) : null };
+    }))).filter(c => c.id && c.id !== cur && c.id !== lastPanoId);
+    let cands = [];
+    for (const d of [10, 18, 30]) { cands = await ring(d, [0, -20, 20, -40, 40]); if (cands.length) break; }
+    const isVisited = c => !!findVisited(c.t.lat, c.t.lng, false, 7);
+    if (!cands.length || isVisited(cands.sort((a, b) => Math.abs(a.o) - Math.abs(b.o))[0])) cands = cands.concat(await ring(15, [-90, -60, 60, 90]));
+    const seen = new Map();
+    for (const c of cands.sort((a, b) => Math.abs(a.o) - Math.abs(b.o))) if (!seen.has(c.id)) seen.set(c.id, c);
+    cands = [...seen.values()];
+    if (!driveTimer && !rf) return;   // 찾는 동안 정지했으면 그만
+    if (!cands.length) { stopDrive(); toast('앞으로 갈 로드뷰를 찾지 못했습니다. ← → 로 방향을 돌린 뒤 다시 출발하세요.'); return; }
+    let pick = cands[0];
+    if (cands.length > 1 && isVisited(pick)) { const fresh = cands.find(c => !isVisited(c)); if (fresh) pick = fresh; }
+    lastPanoId = cur;
+    kAfterStep = { lat, lng };
+    pano.setPano(pick.id, { lat: pick.t.lat, lng: pick.t.lng });
+  } finally { kStepping = false; }
+}
+// 로드뷰 준비가 끝난 뒤 덧붙이는 것: 자동 전진 뒤 실제로 간 방향으로 시선 돌리기 · 자전거 길 · 주소가 늦게 오면 📍 표시 다시
+window.__appInitHook = () => {
+  pano.addListener('position_changed', () => {
+    if (!kAfterStep) return;
+    const p = pano.getPosition(); if (!p) return;
+    const d = dist(kAfterStep.lat, kAfterStep.lng, p.lat(), p.lng());
+    if (d > 2) turnTo(bearing(kAfterStep.lat, kAfterStep.lng, p.lat(), p.lng()));
+    kAfterStep = null;
+  });
+  window.__kLocHook = () => { try { updHere(); } catch (e) {} };
+  if ($('oBike')) {
+    $('oBike').onchange = () => { $('oBike').checked ? map._k.addOverlayMapTypeId(kakao.maps.MapTypeId.BICYCLE) : map._k.removeOverlayMapTypeId(kakao.maps.MapTypeId.BICYCLE); lsSet('kvt_bike', $('oBike').checked ? '1' : '0'); };
+    if (lsGet('kvt_bike') === '1') { $('oBike').checked = true; $('oBike').onchange(); }
+  }
+};
+
+// ---------- 검색: 좌표는 바로, 장소·주소는 카카오 장소 검색 → 없으면 주소 검색 ----------
+function showResults(list) {
+  const box = $('searchRes'); box.innerHTML = '';
+  list.slice(0, 10).forEach(r => {
+    const d = document.createElement('div'); d.textContent = r.label;
+    d.onclick = () => goTo(r.lat, r.lng, r.name);
+    box.appendChild(d);
+  });
+  box.style.display = 'block';
+}
+function doSearch() {
+  const q = $('searchIn').value.trim(); if (!q || !map) return;
+  const m = q.replace(/[\[\]()]/g, ' ').match(/^\s*(-?\d{1,3}(?:\.\d+)?)\s*[, ]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/);
+  if (m) {
+    let la = +m[1], lo = +m[2];
+    if (Math.abs(la) > 90 && Math.abs(lo) <= 90) [la, lo] = [lo, la];
+    if (Math.abs(la) <= 90 && Math.abs(lo) <= 180) { goTo(la, lo, `${la.toFixed(6)}, ${lo.toFixed(6)}`); return; }
+  }
+  const S = kakao.maps.services, places = new S.Places();
+  places.keywordSearch(q, (res, status) => {
+    if (status === S.Status.OK && res.length) {
+      const list = res.map(r => ({ lat: +r.y, lng: +r.x, name: r.place_name, label: `${r.place_name} · ${r.road_address_name || r.address_name}` }));
+      if (list.length === 1) goTo(list[0].lat, list[0].lng, list[0].name); else showResults(list);
+      return;
+    }
+    KSHIM.GEO.addressSearch(q, (r2, st2) => {
+      if (st2 === S.Status.OK && r2.length) {
+        const list = r2.map(r => ({ lat: +r.y, lng: +r.x, name: r.address_name, label: r.address_name }));
+        if (list.length === 1) goTo(list[0].lat, list[0].lng, list[0].name); else showResults(list);
+      } else toast('검색 결과가 없습니다');
+    });
+  }, { size: 10 });
+}
+$('searchGo').onclick = doSearch;
+
+// ---------- 🗺 경계 GPX 겹쳐 보기: trk마다 따로(닫힌 선은 면으로) 그리고 이름표를 붙임. 원래 노선은 건드리지 않음 ----------
+let bndItems = [], bndOv = null;
+const KLL = (lat, lng) => new kakao.maps.LatLng(lat, lng);
+function bndFit(list) { const b = new google.maps.LatLngBounds(); list.forEach(p => b.extend({ lat: p[0], lng: p[1] })); if (!b.isEmpty()) { $('oFollow').checked = false; map.fitBounds(b, 40); } }
+function clearBnd() {
+  bndItems.forEach(it => { it.shapes.forEach(g => g.setMap(null)); if (it.label) it.label.setMap(null); });
+  bndItems = []; const sel = $('bndSel'); sel.innerHTML = '<option value="">공원으로 이동…</option>'; sel.style.display = 'none';
+  if (bndOv) bndOv.setMap(null);
+}
+function bndInfo(it, pos) {
+  if (!bndOv) bndOv = new kakao.maps.CustomOverlay({ clickable: true, xAnchor: 0.5, yAnchor: 1.15, zIndex: 100 });
+  const box = document.createElement('div');
+  box.style.cssText = 'background:#fff;border:1px solid #888;border-radius:8px;padding:8px 10px;font-size:13px;line-height:1.45;max-width:280px;box-shadow:0 2px 6px rgba(0,0,0,.3)';
+  const b = document.createElement('b'); b.textContent = it.name; box.appendChild(b);
+  if (it.desc) it.desc.split(' / ').forEach(t => { const d = document.createElement('div'); d.textContent = t; box.appendChild(d); });
+  const x = document.createElement('div'); x.textContent = '✕ 닫기'; x.style.cssText = 'margin-top:4px;color:#1a73e8;cursor:pointer;text-align:right';
+  x.onclick = () => bndOv.setMap(null); box.appendChild(x);
+  bndOv.setContent(box); bndOv.setPosition(pos); bndOv.setMap(map._k);
+}
+$('bBndIn').onclick = () => $('bndIn').click();
+$('bBndClr').onclick = () => { clearBnd(); toast('경계를 지웠습니다'); };
+$('oBndLbl').onchange = () => bndItems.forEach(it => it.label && it.label.setMap($('oBndLbl').checked ? map._k : null));
+$('bndSel').onchange = ev => { const it = bndItems[+ev.target.value]; if (!it) return; bndFit(it.pts); bndInfo(it, it.at); };
+$('bndIn').onchange = async ev => {
+  const f = ev.target.files[0]; ev.target.value = ''; if (!f) return;
+  try {
+    const doc = new DOMParser().parseFromString(await f.text(), 'application/xml');
+    if (doc.getElementsByTagName('parsererror').length) throw new Error('GPX 형식이 아닙니다');
+    const own = (el, tag) => { const c = [...el.children].find(x => x.localName === tag); return c ? c.textContent.trim() : ''; };
+    const wpts = {}; [...doc.getElementsByTagName('wpt')].forEach(w => { const n = own(w, 'name'); if (n) wpts[n] = [+w.getAttribute('lat'), +w.getAttribute('lon')]; });
+    const groups = [...doc.getElementsByTagName('trk')].map(t => ({ el: t, segs: [...t.getElementsByTagName('trkseg')].map(sg => [...sg.getElementsByTagName('trkpt')]) }))
+      .concat([...doc.getElementsByTagName('rte')].map(t => ({ el: t, segs: [[...t.getElementsByTagName('rtept')]] })));
+    clearBnd();
+    const colors = ['#e8590c', '#2b8a3e', '#1971c2', '#c2255c', '#5f3dc4', '#0b7285', '#e67700'];
+    groups.forEach((g, gi) => {
+      const name = own(g.el, 'name') || `${f.name.replace(/\.gpx$/i, '')} ${gi + 1}`, desc = own(g.el, 'desc');
+      const col = colors[gi % colors.length], shapes = [], pts = [];
+      g.segs.forEach(sg => {
+        const a = sg.map(n => [+n.getAttribute('lat'), +n.getAttribute('lon')]).filter(p => isFinite(p[0]) && isFinite(p[1]));
+        if (a.length < 2) return; pts.push(...a);
+        const path = a.map(p => KLL(p[0], p[1]));
+        const closed = a.length > 3 && dist(a[0][0], a[0][1], a[a.length - 1][0], a[a.length - 1][1]) < 1;
+        const shp = closed ? new kakao.maps.Polygon({ map: map._k, path, strokeColor: col, strokeWeight: 3, strokeOpacity: 0.95, fillColor: col, fillOpacity: 0.18, zIndex: 15 })
+                           : new kakao.maps.Polyline({ map: map._k, path, strokeColor: col, strokeWeight: 4, strokeOpacity: 0.95, zIndex: 15 });
+        shapes.push(shp);
+      });
+      if (!pts.length) return;
+      let at = wpts[name];
+      if (!at) { const la = pts.reduce((s2, p) => s2 + p[0], 0) / pts.length, lo = pts.reduce((s2, p) => s2 + p[1], 0) / pts.length; at = [la, lo]; }
+      const it = { name, desc, shapes, pts, at: KLL(at[0], at[1]) };
+      const lb = document.createElement('div'); lb.textContent = name;
+      lb.style.cssText = `background:rgba(255,255,255,.88);border:1px solid ${col};color:#222;border-radius:4px;padding:1px 5px;font-size:12px;font-weight:600;white-space:nowrap;cursor:pointer`;
+      lb.onclick = () => bndInfo(it, it.at);
+      it.label = new kakao.maps.CustomOverlay({ map: $('oBndLbl').checked ? map._k : null, content: lb, position: it.at, xAnchor: 0.5, yAnchor: 0.5, zIndex: 16, clickable: true });
+      shapes.forEach(shp => kakao.maps.event.addListener(shp, 'click', e => bndInfo(it, e.latLng)));
+      bndItems.push(it);
+    });
+    if (!bndItems.length) throw new Error('노선(좌표)이 들어 있지 않습니다');
+    const sel = $('bndSel'); bndItems.forEach((it, i) => { const o = document.createElement('option'); o.value = i; o.textContent = it.name; sel.appendChild(o); });
+    sel.style.display = '';
+    bndFit(bndItems.flatMap(it => [it.pts[0], it.pts[it.pts.length - 1]]));
+    $('routeBox').open = true;
+    toast(`🗺 경계 ${bndItems.length}개를 겹쳐 그렸습니다 (경계·이름표를 누르면 설명)`);
+  } catch (err) { alert('경계 GPX를 읽지 못했습니다: ' + err.message); }
+};
