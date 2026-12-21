@@ -357,17 +357,19 @@ function KSHIM_INSTALL() {
       if (this._povWait) { const p = this._povWait; this._povWait = null; this.setPov(p); }
       this._fire('status_changed'); this._fire('pano_changed'); this._onPos();
     }
-    _kick() {   // setPanoId 뒤 신호가 안 오면 직접 확인
+    _kick() {   // setPanoId 뒤 신호가 안 오면 직접 확인 (처음 10초는 자주, 그 뒤 5분까지 1초마다)
       clearInterval(this._kt); let n = 0;
-      this._kt = setInterval(() => {
+      const tick = () => {
         n++; let id = null, p = null; try { id = this._k.getPanoId(); p = this._k.getPosition(); } catch (e) {}
         if (p && !(isFinite(p.getLat()) && isFinite(p.getLng()))) p = null;   // 아직 다 안 그려졌으면 위치가 비어 있음
         if (id && p) {
           if (!this._ready) this._init();
           else if (String(id) !== this._id || !this._pos || Math.abs(p.getLat() - this._pos.lat()) > 1e-7 || Math.abs(p.getLng() - this._pos.lng()) > 1e-7) { this._id = String(id); this._fire('pano_changed'); this._onPos(); }
           clearInterval(this._kt);
-        } else if (n > 40) clearInterval(this._kt);
-      }, 250);
+        } else if (n === 40) { clearInterval(this._kt); this._kt = setInterval(tick, 1000); }
+        else if (n > 340) clearInterval(this._kt);
+      };
+      this._kt = setInterval(tick, 250);
     }
     _onPos() {
       const p = this._k.getPosition(); if (!p || !isFinite(p.getLat()) || !isFinite(p.getLng())) { this._kick(); return; }
