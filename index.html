@@ -1133,14 +1133,14 @@ window.initApp = async function () {
       for (const x of c) { const d = dm(x); if (d < best - 1e-9 || (Math.abs(d - best) < 1e-9 && x.file && !sh?.file)) { best = d; if (d < 3) sh = x; } }
       if (!sh) { toast(`✏️ 메모 고칠 사진 찾는 중… (기록 ${n}개 · 가장 가까운 ${isFinite(best) ? Math.round(best) + 'm' : '없음'})`); if (n && t >= 6) break; await new Promise(r => setTimeout(r, 500)); }
     }
-    if (!sh) { console.warn('memo edit: no shot', la, lo, n, best); alert(`이 사진의 기록이 지금 열린 앱에는 없습니다.\n(여기 있는 기록 ${n}개 · 가장 가까운 기록 ${isFinite(best) ? Math.round(best) + 'm' : '없음'})\n\n사진을 찍은 앱(기록이 들어 있는 브라우저, 예: 크롬의 인터넷 앱)에서 앨범을 열고 ✏️ 메모 고치기를 눌러 주세요.\n그 앱의 📋 캡처·기록 목록에서 고쳐도 됩니다.`); return; }
-    const v = prompt(`메모를 고쳐 주세요 (비우면 메모 없음)\n${sh.addr || ''}\n사진 아래 띠와 파일 이름, 앨범도 함께 바뀝니다`, sh.memo || '');
+    if (!sh) { console.warn('memo edit: no shot', la, lo, n, best); await memoBox(null, `이 사진의 기록이 지금 열린 앱에는 없습니다.\n(여기 있는 기록 ${n}개 · 가장 가까운 기록 ${isFinite(best) ? Math.round(best) + 'm' : '없음'})\n\n사진을 찍은 앱(기록이 들어 있는 브라우저, 예: 크롬의 인터넷 앱)에서 앨범을 열고 ✏️ 메모 고치기를 눌러 주세요.\n그 앱의 📋 캡처·기록 목록에서 고쳐도 됩니다.`); return; }
+    const v = await memoBox(sh);
     if (v !== null) await changeShotMemo(sh, v);
   }, 1500);
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-22o';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
+const APP_VER = '2026-12-22p';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(location.search).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
 const fsend = m => { try { if (FCH) FCH.postMessage(m); } catch (e) {} };
@@ -2000,6 +2000,30 @@ async function storeCapture(blob, { lat, lng, memo, placeTxt }, dir) {
     setTimeout(() => URL.revokeObjectURL(a.href), 3000);
   }
   return { file, stem, pendingPage, savedIn, albumDir, capCty };
+}
+// 메모 입력 상자 (prompt 대신: 화면을 멈추지 않아 지도·로드뷰가 그대로 움직임)
+function memoBox(sh, msg) {
+  return new Promise(done => {
+    const bg = document.createElement('div');
+    bg.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.35);display:flex;align-items:flex-start;justify-content:center;padding-top:12vh';
+    const box = document.createElement('div');
+    box.style.cssText = 'background:#fff;color:#222;border-radius:12px;padding:16px 18px;width:min(440px,92vw);box-shadow:0 8px 30px rgba(0,0,0,.35);font:14px/1.5 "Malgun Gothic",sans-serif';
+    if (!sh) {
+      box.innerHTML = `<div style="white-space:pre-line">${esc(msg || '')}</div><div style="text-align:right;margin-top:12px"><button data-ok style="padding:6px 18px">확인</button></div>`;
+    } else {
+      box.innerHTML = `<b>✏️ 메모 고치기</b><div style="color:#666;font-size:12px;margin:2px 0 8px">${esc(sh.addr || '')} · ${esc(sh.when || '')}</div>
+        <input data-in maxlength="60" style="width:100%;box-sizing:border-box;padding:8px;font-size:15px;border:2px solid #1a73e8;border-radius:8px">
+        <div style="color:#888;font-size:12px;margin-top:6px">비우면 메모 없음 · 사진 아래 글씨와 파일 이름, 앨범도 함께 바뀝니다</div>
+        <div style="text-align:right;margin-top:12px"><button data-no style="padding:6px 14px;margin-right:6px">취소</button><button data-ok style="padding:6px 18px;background:#1a73e8;color:#fff;border:0;border-radius:6px">저장</button></div>`;
+    }
+    bg.appendChild(box); document.body.appendChild(bg);
+    const inp = box.querySelector('[data-in]'); if (inp) { inp.value = sh.memo || ''; setTimeout(() => { inp.focus(); inp.select(); }, 50); }
+    const end = v => { bg.remove(); done(v); };
+    box.querySelector('[data-ok]').onclick = () => end(inp ? inp.value : null);
+    const no = box.querySelector('[data-no]'); if (no) no.onclick = () => end(null);
+    bg.onclick = e => { if (e.target === bg) end(null); };
+    box.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') end(inp ? inp.value : null); if (e.key === 'Escape') end(null); };
+  });
 }
 // ✏️ 메모 고치기: 기록 + 사진 아래 띠 + 파일 이름(＜메모＞) + 같은 이름 html + 앨범까지 함께
 const shotStem = (sh, memo) => (sh.addr ? sh.addr + ' ' : '') + `[${(+sh.lat).toFixed(6)}, ${(+sh.lng).toFixed(6)}]` + (memo ? ` ＜${memo}＞` : '');
@@ -4882,7 +4906,7 @@ function renderShotList() {
     };
     b.appendChild(mv);
     mk('✏️ 메모 고치기', async () => {
-      const v = prompt('메모를 고쳐 주세요 (비우면 메모 없음)\n사진 아래 띠와 파일 이름도 함께 바뀝니다', sh.memo || '');
+      const v = await memoBox(sh);
       if (v === null) return;
       await changeShotMemo(sh, v);
     });
