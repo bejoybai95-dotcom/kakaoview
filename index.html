@@ -1133,14 +1133,14 @@ window.initApp = async function () {
       for (const x of c) { const d = dm(x); if (d < best - 1e-9 || (Math.abs(d - best) < 1e-9 && x.file && !sh?.file)) { best = d; if (d < 3) sh = x; } }
       if (!sh) { toast(`✏️ 메모 고칠 사진 찾는 중… (기록 ${n}개 · 가장 가까운 ${isFinite(best) ? Math.round(best) + 'm' : '없음'})`); if (n && t >= 6) break; await new Promise(r => setTimeout(r, 500)); }
     }
-    if (!sh) { console.warn('memo edit: no shot', la, lo, n, best); alert(`이 캡처의 기록을 찾지 못했습니다.\n(이 브라우저의 기록 ${n}개 · 가장 가까운 기록 ${isFinite(best) ? Math.round(best) + 'm' : '없음'})\n📋 캡처·기록 목록에서 ✏️ 메모 고치기를 써 주세요.`); return; }
+    if (!sh) { console.warn('memo edit: no shot', la, lo, n, best); alert(`이 사진의 기록이 지금 열린 앱에는 없습니다.\n(여기 있는 기록 ${n}개 · 가장 가까운 기록 ${isFinite(best) ? Math.round(best) + 'm' : '없음'})\n\n사진을 찍은 앱(기록이 들어 있는 브라우저, 예: 크롬의 인터넷 앱)에서 앨범을 열고 ✏️ 메모 고치기를 눌러 주세요.\n그 앱의 📋 캡처·기록 목록에서 고쳐도 됩니다.`); return; }
     const v = prompt(`메모를 고쳐 주세요 (비우면 메모 없음)\n${sh.addr || ''}\n사진 아래 띠와 파일 이름, 앨범도 함께 바뀝니다`, sh.memo || '');
     if (v !== null) await changeShotMemo(sh, v);
   }, 1500);
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-22n';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
+const APP_VER = '2026-12-22o';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(location.search).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
 const fsend = m => { try { if (FCH) FCH.postMessage(m); } catch (e) {} };
@@ -2207,6 +2207,7 @@ $('countryIn').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key
 const gmapsPanoUrl = sh => `https://map.kakao.com/link/roadview/${sh.lat.toFixed(6)},${sh.lng.toFixed(6)}`;
 const myViewerQ = sh => `?lat=${sh.lat.toFixed(6)}&lng=${sh.lng.toFixed(6)}&h=${Math.round(sh.heading || 0)}&p=${Math.round(sh.pitch || 0)}` + (sh.pano ? `&pano=${encodeURIComponent(sh.pano)}` : '');
 // up = 앨범이 앱 파일에서 몇 폴더 아래에 있나 (캡처화면 = 1, 캡처화면\레이어 = 2)
+const editUrl = (sh, up = 2) => (location.protocol === 'file:' ? myViewerUrl(sh, up) : webViewerUrl(sh)) + '&memo=edit';   // ✏️ 메모 고치기: 이 앨범을 만든 앱(기록을 가진 앱)으로
 const myViewerUrl = (sh, up = 2) => webViewerUrl(sh);
 const webViewerUrl = sh => 'https://bejoybai95-dotcom.github.io/kakaoview/' + myViewerQ(sh);
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2219,7 +2220,7 @@ async function writePhotoPage(dir, name, sh) {
 img{max-width:100%;max-height:86vh;display:block;margin:0 auto;cursor:pointer} p{margin:10px} a{color:#8ab4f8}</style></head><body>
 <a href="${esc(g)}" title="카카오맵 로드뷰에서 이 장면 열기"><img src="${esc(encodeURIComponent(sh.file))}" alt="${esc(sh.file)}"></a>
 <p>${sh.memo ? '📝 <b>' + esc(sh.memo) + '</b> · ' : ''}<b>${esc(sh.addr || '')}</b> 📍 ${sh.lat.toFixed(6)}, ${sh.lng.toFixed(6)} · ${esc(sh.when)}<br>
-사진을 누르면 카카오맵에서 이 장면이 열립니다 · <a href="${esc(g)}">카카오맵에서 열기 ↗</a> · <a href="${esc(myViewerUrl(sh, 2))}">카카오뷰서광풍앱에서 열기</a> · <a href="${esc(webViewerUrl(sh))}">🌐 인터넷 앱에서 열기</a> · <a href="${esc(myViewerUrl(sh, 2) + '&memo=edit')}">✏️ 메모 고치기</a></p>
+사진을 누르면 카카오맵에서 이 장면이 열립니다 · <a href="${esc(g)}">카카오맵에서 열기 ↗</a> · <a href="${esc(myViewerUrl(sh, 2))}">카카오뷰서광풍앱에서 열기</a> · <a href="${esc(webViewerUrl(sh))}">🌐 인터넷 앱에서 열기</a> · <a href="${esc(editUrl(sh, 2))}">✏️ 메모 고치기</a></p>
 </body></html>`;
   const fh = await dir.getFileHandle(name, { create: true });
   const w = await fh.createWritable(); await w.write(html); await w.close();
@@ -2274,7 +2275,7 @@ async function writeAlbum(dir, src0, isRoot, title, fname) {
       📍 ${sh.lat.toFixed(6)}, ${sh.lng.toFixed(6)}<br>
       <a href="${esc(gmapsPanoUrl(sh))}" target="_blank">카카오맵에서 열기 ↗</a> ·
       <a href="${esc(myViewerUrl(sh, isRoot ? 1 : 2))}">카카오뷰서광풍앱에서 열기</a> · <a href="${esc(webViewerUrl(sh))}">🌐 인터넷 앱</a><br>
-      <a href="${esc(myViewerUrl(sh, isRoot ? 1 : 2) + '&memo=edit')}" title="앱이 열리면서 메모를 묻고, 사진 띠·파일 이름·앨범을 함께 고칩니다">✏️ 메모 고치기</a></figcaption>
+      <a href="${esc(editUrl(sh, isRoot ? 1 : 2))}" title="앱이 열리면서 메모를 묻고, 사진 띠·파일 이름·앨범을 함께 고칩니다">✏️ 메모 고치기</a></figcaption>
   </figure>`).join('');
   const html = `<!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><title>${esc(title ? title + ' 앨범' : '캡처 앨범')}</title>
@@ -3617,13 +3618,13 @@ async function syncPhotosDown() {   // GitHub → PC 캡처 폴더 (맞추기 �
 }
 // 예전에 만든 앨범·사진 페이지의 '카카오뷰서광풍앱에서 열기' 주소 고치기 (한 번)
 async function fixAlbumLinksOnce() {
-  if (FLOAT || !FS_OK || lsGet('kvt_albumV') === '4') return;
+  if (FLOAT || !FS_OK || lsGet('kvt_albumV') === '5') return;
   const dir = await readyDir(); if (!dir) return;
   try {
     const root = await capRoot(dir);
     await healShotDirs(root);
     for (const sh of shots) if (sh.page && sh.dir && isOwnShot(sh)) { try { await writePhotoPage(await root.getDirectoryHandle(sh.dir), sh.page, sh); } catch (e) {} }
-    await writeAlbums(root); lsSet('kvt_albumV', '4');
+    await writeAlbums(root); lsSet('kvt_albumV', '5');
   } catch (e) { console.warn(e); }
 }
 function syncInit() {
