@@ -930,6 +930,9 @@ function KSHIM_INSTALL() {
 </script>
 <script>
 'use strict';
+// 주소 뒤 ?lat=… 는 먼저 챙겨 두고 주소창에서는 지움: 카카오 지도 키가 '주소 뒤 글자'가 붙은 페이지를 거부해 화면이 반전되는 일을 막음
+const BOOT_Q = location.search;
+if (BOOT_Q && !/[?&]float=/.test(BOOT_Q)) { try { history.replaceState(null, '', location.pathname + location.hash); } catch (e) {} }
 // =====================================================================
 // 카카오뷰서광풍앱 (파일 이름: 카카오뷰서광풍앱.html) — 공식 Google Maps JavaScript API 사용
 // 비용 메모: 페이지를 한 번 열 때 로드뷰 1회 + 지도 1회만 계산됩니다.
@@ -1077,7 +1080,7 @@ window.initApp = async function () {
   await loadData();
   await initLayerData();
   const last = pts[pts.length - 1];
-  const q = new URLSearchParams(location.search);
+  const q = new URLSearchParams(BOOT_Q);
   const qLat = parseFloat(q.get('lat')), qLng = parseFloat(q.get('lng'));
   const start = !isNaN(qLat) && !isNaN(qLng) ? { lat: qLat, lng: qLng } : last ? { lat: last[0], lng: last[1] } : START;
   const startPov = { heading: parseFloat(q.get('h')) || 0, pitch: parseFloat(q.get('p')) || 0 };
@@ -1122,9 +1125,8 @@ window.initApp = async function () {
   $('oCover').onchange = () => coverage.setMap($('oCover').checked ? map : null);
   $('oFollow').onchange = () => { if ($('oFollow').checked && pano.getPosition()) map.panTo(pano.getPosition()); };
   if (window.__appInitHook) window.__appInitHook();   // 카카오 앱이 덧붙이는 준비
-  if (!FLOAT && new URLSearchParams(location.search).get('memo') === 'edit') setTimeout(async () => {   // 앨범의 ✏️ 메모 고치기
-    const qq = new URLSearchParams(location.search), la = +qq.get('lat'), lo = +qq.get('lng');
-    history.replaceState(null, '', location.pathname + location.search.replace(/&memo=edit/, ''));
+  if (!FLOAT && new URLSearchParams(BOOT_Q).get('memo') === 'edit') setTimeout(async () => {   // 앨범의 ✏️ 메모 고치기
+    const qq = new URLSearchParams(BOOT_Q), la = +qq.get('lat'), lo = +qq.get('lng');
     // 기록이 늦게 불러와질 수 있으니 최대 20초까지 기다리며 찾기 (좌표가 가장 가까운 사진, 약 3m 안)
     const dm = x => Math.hypot((+x.lat - la) * 111320, (+x.lng - lo) * 111320 * Math.cos(la * Math.PI / 180));
     let sh = null, best = Infinity, n = 0;
@@ -1140,8 +1142,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-22q';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
-const FLOAT = new URLSearchParams(location.search).get('float') === 'map';
+const APP_VER = '2026-12-22r';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
+const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
 const fsend = m => { try { if (FCH) FCH.postMessage(m); } catch (e) {} };
 let fhT = 0; const fsendH = () => { if (fhT) return; fhT = requestAnimationFrame(() => { fhT = 0; if (pano) fsend({ t: 'h', h: pano.getPov().heading }); }); };
