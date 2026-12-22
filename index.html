@@ -1150,7 +1150,7 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-22y';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
+const APP_VER = '2026-12-22z';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
 const fsend = m => { try { if (FCH) FCH.postMessage(m); } catch (e) {} };
@@ -2416,24 +2416,36 @@ function albumClient() {
     if (m === 'near' && ctr) {
       a.sort(function (x, y) { return km(x) - km(y) || (x.dataset.i - y.dataset.i); });
       a.forEach(function (f) { var d = km(f); f.querySelector('.dist').textContent = f === ctr.f ? '📍 기준 사진' : '↔ ' + (d < 1 ? Math.round(d * 1000) + 'm' : d.toFixed(d < 10 ? 1 : 0) + 'km'); });
-      ctr.f.classList.add('center'); nb.hidden = false;
+      ctr.f.classList.add('center'); nb.hidden = false; rad.hidden = false;
     } else {
       if (m === 'memo') a.sort(function (x, y) { var p = x.dataset.memo, q = y.dataset.memo; if (!p !== !q) return p ? -1 : 1; return p.localeCompare(q, 'ko', { numeric: true }) || (x.dataset.i - y.dataset.i); });
       else if (m === 'old') a.reverse();
-      lsSet('albumSort', m);
+      lsSet('albumSort', m); radOn = false; rad.hidden = true;
     }
+    vis();
     a.forEach(function (f) { g.appendChild(f); }); mark(m);
   }
   [].forEach.call(bs, function (b) { b.onclick = function () { run(b.dataset.s); }; });
   // ----- 이 주제만 보기 -----
   var fb = document.querySelector('[data-f=fav]'), favOnly = lsGet('albumFav') === '1';
-  function favShow() { fb.classList.toggle('on', favOnly); fb.textContent = '★ 「' + cur + '」만 보기'; figs.forEach(function (f) { f.style.display = favOnly && !isFav(f) ? 'none' : ''; }); lsSet('albumFav', favOnly ? '1' : ''); }
+  var rad = document.querySelector('.rad'), radIn = rad.querySelector('input'), radOn = false;
+  radIn.value = lsGet('albumRad') || '30';
+  function radKm() { var r = parseFloat(radIn.value); return isFinite(r) && r > 0 ? r : 30; }
+  function vis() {
+    var n = 0;
+    figs.forEach(function (f) { var ok = (!favOnly || isFav(f)) && (!(radOn && ctr) || km(f) <= radKm() + 1e-9); f.style.display = ok ? '' : 'none'; if (ok) n++; });
+    rad.querySelector('.on1').classList.toggle('on', radOn); rad.querySelector('.cnt').textContent = radOn ? n + '장' : '';
+    shareB.textContent = '📄 보이는 ' + n + '장으로 공유 파일 만들기';
+  }
+  function favShow() { fb.classList.toggle('on', favOnly); fb.textContent = '★ 「' + cur + '」만 보기'; lsSet('albumFav', favOnly ? '1' : ''); vis(); }
+  rad.querySelector('.on1').onclick = function () { if (!ctr) return; radOn = !radOn; vis(); };
+  radIn.oninput = function () { lsSet('albumRad', radIn.value); if (!radOn && ctr) radOn = true; vis(); };
   fb.onclick = function () { favOnly = !favOnly; favShow(); };
   function all() { figs.forEach(paint); fillThemes(); favShow(); favCount(); }
   // ----- 사진마다 -----
   figs.forEach(function (f) {
     f.querySelector('.fav').onclick = function (e) { e.preventDefault(); setFav(f, cur, !isFav(f)); save(); all(); };
-    f.querySelector('.near').onclick = function (e) { e.preventDefault(); ctr = { lat: +f.dataset.lat, lng: +f.dataset.lng, f: f }; run('near'); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+    f.querySelector('.near').onclick = function (e) { e.preventDefault(); ctr = { lat: +f.dataset.lat, lng: +f.dataset.lng, f: f, name: f.dataset.memo || (f.dataset.addr || '').split(',').slice(-1)[0].trim() || '기준 사진' }; radOn = true; run('near'); window.scrollTo({ top: 0, behavior: 'smooth' }); };
     f.querySelector('.pick').onchange = function () { f.classList.toggle('picked', this.checked); selBar(); };
   });
   // ----- 여러 장 선택 -----
@@ -2484,7 +2496,7 @@ function albumClient() {
     var cards = items.map(function (s, i) {
       return '<figure><a href="' + esc(s.g) + '" target="_blank"><img src="' + srcOf(s, i) + '" loading="lazy"></a><figcaption>' +
         (s.memo ? '📝 <b>' + esc(s.memo) + '</b><br>' : '') + '<b>' + esc(s.addr || s.when) + '</b>' + (s.addr ? ' · ' + esc(s.when) : '') +
-        '<br>📍 ' + esc(s.lat) + ', ' + esc(s.lng) + '<br><a href="' + esc(s.g) + '" target="_blank">카카오맵 로드뷰에서 이 장면 열기 ↗</a></figcaption></figure>';
+        '<br>📍 ' + esc(s.lat) + ', ' + esc(s.lng) + (s.note ? ' · <b style="color:#e8590c">' + esc(s.note) + '</b>' : '') + '<br><a href="' + esc(s.g) + '" target="_blank">카카오맵 로드뷰에서 이 장면 열기 ↗</a></figcaption></figure>';
     }).join('');
     return '<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>★ ' + esc(t) + '</title><style>body{margin:0;padding:20px;font:14px/1.5 "Malgun Gothic",sans-serif;background:#f3f5f8;color:#1d2433}h1{font-size:22px;margin:0 0 4px;color:#e03131}p{color:#667085;margin:0 0 18px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}figure{margin:0;background:#fff;border:1px solid #dde1e8;border-radius:10px;overflow:hidden}figure img{display:block;width:100%}figcaption{padding:10px 12px;font-size:13px}a{color:#1a73e8}</style></head><body>' +
       '<h1>★ ' + esc(t) + '</h1><p>모두 ' + items.length + '곳 · ' + note + '</p><div class="grid">' + cards + '</div></body></html>';
@@ -2525,6 +2537,27 @@ function albumClient() {
     cb.disabled = false; favCount();
     alert('캡처화면\\★ 즐겨찾기 폴더에 모았습니다.\n' + rep.join('\n') + (miss ? '\n(사진 파일이 없어 못 모은 사진 ' + miss + '장)' : '') +
       '\n\n· 주제마다 폴더 하나(사진 + 앨범 + 목록 파일)\n· 다른 사람에게는 「★ 주제 (공유용 한 파일).html」 하나만 보내면 됩니다');
+  };
+  // ----- 📄 지금 보이는 사진으로 공유 파일 (주제·반경 거르기 그대로) -----
+  var shareB = document.querySelector('[data-a=share]');
+  shareB.onclick = async function () {
+    var vf = figs.filter(function (f) { return f.style.display !== 'none'; });
+    if (!vf.length) { alert('보이는 사진이 없습니다.'); return; }
+    var t = (favOnly ? cur : (document.title.replace(/ 앨범$/, '').replace(/^.*?·\s*/, '') || '사진')) + (radOn && ctr ? ' - ' + ctr.name + ' 반경 ' + radKm() + 'km' : '');
+    t = t.replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
+    var root; try { root = await capRoot(); } catch (e) { if (e.name !== 'AbortError') alert('폴더를 열지 못했습니다: ' + e.message); return; }
+    if (!root) return;
+    shareB.disabled = true; shareB.textContent = '📄 만드는 중…';
+    var items = [], data = [], miss = 0;
+    for (var i = 0; i < vf.length; i++) {
+      var f = vf[i], it = meta(f);
+      if (radOn && ctr) { var d = km(f); it.note = f === ctr.f ? '📍 기준 사진' : '기준에서 ' + (d < 1 ? Math.round(d * 1000) + 'm' : d.toFixed(1) + 'km'); }
+      try { data.push(await smallJpeg(await readFile(root, f.dataset.key))); items.push(it); } catch (e) { miss++; }
+    }
+    var top = await root.getDirectoryHandle('★ 즐겨찾기', { create: true }), name = '★ ' + t + ' (공유용).html';
+    await writeFile(top, name, page(t, items, function (s, i) { return data[i]; }, (radOn && ctr ? '「' + ctr.name + '」에서 가까운 순 · ' : '') + '사진을 누르면 카카오맵에서 그 장소가 열립니다'));
+    shareB.disabled = false; vis();
+    alert('공유 파일을 만들었습니다 (' + items.length + '장' + (miss ? ', 사진 파일이 없어 뺀 ' + miss + '장' : '') + ')\n캡처화면\\★ 즐겨찾기\\' + name + '\n\n이 파일 하나만 카톡·메일로 보내면 됩니다.');
   };
   // ----- ↩ 되살리기 (목록 파일에서 ★ 표시 불러오기) -----
   document.querySelector('[data-a=restore]').onclick = async function () {
@@ -2574,7 +2607,7 @@ async function writeAlbum(dir, src0, isRoot, title, fname) {
  figcaption{padding:10px 12px;font-size:13px} a{color:#1a73e8}
  a.fav{color:#e03131;font-weight:bold} a.fav.on{background:#e03131;color:#fff;padding:1px 7px;border-radius:4px;text-decoration:none}
  .favb{background:#e03131;color:#fff;font-size:12px;font-weight:bold;padding:1px 7px;border-radius:4px}
- .sort select{border:1px solid #e03131;border-radius:16px;padding:4px 8px;font:13px "Malgun Gothic",sans-serif;color:#e03131;font-weight:bold} .favrow{color:#e03131;font-weight:bold} .sort .hint{font-size:12px} .sort{margin:0 0 10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;color:#667085}
+ .sort select{border:1px solid #e03131;border-radius:16px;padding:4px 8px;font:13px "Malgun Gothic",sans-serif;color:#e03131;font-weight:bold} .favrow{color:#e03131;font-weight:bold} .rad input{width:64px;border:1px solid #e8590c;border-radius:12px;padding:3px 6px;font:13px "Malgun Gothic",sans-serif} .rad{color:#e8590c;font-weight:bold} .rad .on1.on{background:#e8590c;border-color:#e8590c;color:#fff} .sort .hint{font-size:12px} .sort{margin:0 0 10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;color:#667085}
  .sort button{border:1px solid #c9d1dd;background:#fff;border-radius:16px;padding:4px 12px;font:13px "Malgun Gothic",sans-serif;cursor:pointer}
  .sort button.on{background:#1a73e8;color:#fff;border-color:#1a73e8}
  .sort button.red{color:#e03131;border-color:#e03131;font-weight:bold} .sort button.red.on{background:#e03131;color:#fff}
@@ -2585,8 +2618,8 @@ async function writeAlbum(dir, src0, isRoot, title, fname) {
 </style></head><body>
 <h1>📷 로드뷰 캡처 앨범${title ? ' · ' + esc(title) : ''}</h1>
 <p class="sub">사진을 누르면 카카오맵에서 그 장소·그 방향의 로드뷰가 열립니다. 모두 ${list.length}장 · 사진 왼쪽 위 칸을 체크하면 여러 장을 한꺼번에 지우거나 즐겨찾기할 수 있습니다.</p>
-<div class="sort">정렬: <button data-s="memo">🔤 메모 가나다순</button><button data-s="new">🕒 최신순</button><button data-s="old">🕒 오래된순</button><button data-s="near" hidden>📍 가까운 순</button> <span class="hint">· 「📍 여기서 가까운 순」을 누르면 그 사진에서 가까운 순서로 늘어놓습니다</span></div>
-<div class="sort favrow">★ 주제: <select class="th" title="☆를 누르면 이 주제에 들어갑니다"></select><button data-a="newth">＋ 새 주제</button><button data-a="renth">이름 바꾸기</button><button data-a="delth">주제 지우기</button> <button data-f="fav" class="red" title="고른 주제의 사진만 보기">★ 이 주제만 보기</button> <button data-a="collect" class="red" title="주제마다 캡처화면\\★ 즐겨찾기\\주제 폴더에 사진·앨범을 모으고, 다른 사람에게 보낼 한 파일도 만듭니다">📁 주제별로 모으기·공유 파일 만들기</button><button data-a="restore" title="크롬 데이터가 지워졌거나 다른 PC일 때, 모아 둔 목록 파일에서 ★ 표시를 되살립니다">↩ 되살리기</button></div>
+<div class="sort">정렬: <button data-s="memo">🔤 메모 가나다순</button><button data-s="new">🕒 최신순</button><button data-s="old">🕒 오래된순</button><button data-s="near" hidden>📍 가까운 순</button><span class="rad" hidden>· 반경 <input type="number" min="0.1" step="1" value="30" title="기준 사진에서 이 거리 안의 사진만 보기"> km <button class="on1" title="반경 거르기 켜기/끄기">반경 안만 보기</button> <b class="cnt"></b></span> <span class="hint">· 「📍 여기서 가까운 순」을 누르면 그 사진에서 가까운 순서로 늘어놓습니다</span></div>
+<div class="sort favrow">★ 주제: <select class="th" title="☆를 누르면 이 주제에 들어갑니다"></select><button data-a="newth">＋ 새 주제</button><button data-a="renth">이름 바꾸기</button><button data-a="delth">주제 지우기</button> <button data-f="fav" class="red" title="고른 주제의 사진만 보기">★ 이 주제만 보기</button> <button data-a="collect" class="red" title="주제마다 캡처화면\\★ 즐겨찾기\\주제 폴더에 사진·앨범을 모으고, 다른 사람에게 보낼 한 파일도 만듭니다">📁 주제별로 모으기·공유 파일 만들기</button><button data-a="share" class="red" title="지금 보이는 사진(주제·반경 거르기 그대로)으로 다른 사람에게 보낼 파일 하나를 만듭니다">📄 보이는 사진으로 공유 파일 만들기</button><button data-a="restore" title="크롬 데이터가 지워졌거나 다른 PC일 때, 모아 둔 목록 파일에서 ★ 표시를 되살립니다">↩ 되살리기</button></div>
 <div class="selbar"><b>선택한 <span class="n">0</span>장:</b> <button data-a="fav" class="r">★ 넣기</button><button data-a="unfav">☆ 빼기</button><button data-a="del" class="d">🗑 지우기</button> <button data-a="all">보이는 사진 모두 선택</button><button data-a="none">선택 해제</button></div>
 <div class="grid">${cards}
 </div>
@@ -3919,13 +3952,13 @@ async function syncPhotosDown() {   // GitHub → PC 캡처 폴더 (맞추기 �
 }
 // 예전에 만든 앨범·사진 페이지의 '카카오뷰서광풍앱에서 열기' 주소 고치기 (한 번)
 async function fixAlbumLinksOnce() {
-  if (FLOAT || !FS_OK || lsGet('kvt_albumV') === '12') return;
+  if (FLOAT || !FS_OK || lsGet('kvt_albumV') === '13') return;
   const dir = await readyDir(); if (!dir) return;
   try {
     const root = await capRoot(dir);
     await healShotDirs(root);
     for (const sh of shots) if (sh.page && sh.dir && isOwnShot(sh)) { try { await writePhotoPage(await root.getDirectoryHandle(sh.dir), sh.page, sh); } catch (e) {} }
-    await writeAlbums(root); lsSet('kvt_albumV', '12');
+    await writeAlbums(root); lsSet('kvt_albumV', '13');
   } catch (e) { console.warn(e); }
 }
 function syncInit() {
