@@ -1150,7 +1150,7 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-22x';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
+const APP_VER = '2026-12-22y';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
 const fsend = m => { try { if (FCH) FCH.postMessage(m); } catch (e) {} };
@@ -2351,26 +2351,61 @@ async function writeAlbums(root) {
   lsSet('kvt_albums', JSON.stringify(now));
 }
 // 앨범 페이지 안에서 돌아가는 코드 (writeAlbum 이 앨범 html 에 그대로 넣음). 앱의 다른 변수는 쓰지 않음.
+// 즐겨찾기는 이 PC 크롬에만 기억: { 사진키: { memo, addr, when, lat, lng, g, th: { 주제: 1 } } }
 function albumClient() {
-  var LS_FAV = 'kvt_albumFavs', LS_IMP = 'kvt_albumFavImp';
+  var LS_FAV = 'kvt_albumFavs', LS_IMP = 'kvt_albumFavImp', LS_TH = 'kvt_albumThemes', LS_CUR = 'kvt_albumTheme', DEF = '즐겨찾기';
   function lsGet(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
-  function loadFavs() { try { return JSON.parse(lsGet(LS_FAV) || '{}') || {}; } catch (e) { return {}; } }
-  function saveFavs() { lsSet(LS_FAV, JSON.stringify(favs)); }
-  var favs = loadFavs();
+  function jget(k, d) { try { return JSON.parse(lsGet(k) || 'null') || d; } catch (e) { return d; } }
+  var favs = jget(LS_FAV, {}), themes = jget(LS_TH, []), cur = lsGet(LS_CUR) || DEF;
+  Object.keys(favs).forEach(function (k) { if (!favs[k].th) favs[k].th = {}; if (!Object.keys(favs[k].th).length) favs[k].th[DEF] = 1; Object.keys(favs[k].th).forEach(addTheme); });
+  function addTheme(t) { if (themes.indexOf(t) < 0) themes.push(t); }
+  addTheme(DEF); if (themes.indexOf(cur) < 0) cur = DEF;
+  function save() { lsSet(LS_FAV, JSON.stringify(favs)); lsSet(LS_TH, JSON.stringify(themes)); lsSet(LS_CUR, cur); }
   var g = document.querySelector('.grid'), figs = [].slice.call(g.children), bs = document.querySelectorAll('.sort button[data-s]');
-  // 앱에서 예전에 켠 즐겨찾기를 한 번만 옮겨 옴
-  var imp = {}; try { imp = JSON.parse(lsGet(LS_IMP) || '{}') || {}; } catch (e) {}
-  figs.forEach(function (f) { var k = f.dataset.key; if (f.dataset.appfav === '1' && !imp[k]) { imp[k] = 1; favs[k] = meta(f); } });
-  lsSet(LS_IMP, JSON.stringify(imp)); saveFavs();
   function meta(f) { var d = f.dataset; return { memo: d.memo, addr: d.addr, when: d.when, lat: d.lat, lng: d.lng, g: d.g, t: Date.now() }; }
-  function isFav(f) { return !!favs[f.dataset.key]; }
-  function paint(f) {
-    var on = isFav(f), a = f.querySelector('.fav'), b = f.querySelector('.favb');
-    a.textContent = on ? '★ 즐겨찾기 해제' : '☆ 즐겨찾기';
-    a.className = 'fav' + (on ? ' on' : ''); b.hidden = !on;
+  // 앱에서 예전에 켠 즐겨찾기를 한 번만 옮겨 옴
+  var imp = jget(LS_IMP, {});
+  figs.forEach(function (f) { var k = f.dataset.key; if (f.dataset.appfav === '1' && !imp[k]) { imp[k] = 1; setFav(f, DEF, true); } });
+  lsSet(LS_IMP, JSON.stringify(imp)); save();
+  function themesOf(f) { var v = favs[f.dataset.key]; return v ? Object.keys(v.th) : []; }
+  function isFav(f) { var v = favs[f.dataset.key]; return !!(v && v.th[cur]); }
+  function setFav(f, t, on) {
+    var k = f.dataset.key, v = favs[k];
+    if (on) {
+      if (!v) { v = meta(f); v.th = {}; favs[k] = v; }
+      else { var m = meta(f); for (var x in m) if (x !== 't') v[x] = m[x]; }
+      v.th[t] = 1;
+    }
+    else if (v) { delete v.th[t]; if (!Object.keys(v.th).length) delete favs[k]; }
   }
-  function setFav(f, on) { var k = f.dataset.key; if (on) favs[k] = meta(f); else delete favs[k]; }
+  function paint(f) {
+    var on = isFav(f), a = f.querySelector('.fav'), b = f.querySelector('.favb'), ts = themesOf(f);
+    a.textContent = on ? '★ ' + cur + ' 해제' : '☆ ' + cur;
+    a.className = 'fav' + (on ? ' on' : '');
+    b.hidden = !ts.length; b.textContent = '★ ' + ts.join(' · ');
+  }
+  // ----- 주제 고르기 -----
+  var sel = document.querySelector('select.th');
+  function fillThemes() {
+    sel.innerHTML = themes.map(function (t) { var n = Object.keys(favs).filter(function (k) { return favs[k].th[t]; }).length; return '<option' + (t === cur ? ' selected' : '') + '>' + esc(t) + ' (' + n + ')</option>'; }).join('');
+  }
+  sel.onchange = function () { cur = themes[sel.selectedIndex]; save(); all(); };
+  document.querySelector('[data-a=newth]').onclick = function () {
+    var t = (prompt('새 주제 이름 (예: 꼭 갈 곳, 맛집, 야경)') || '').replace(/[\\/:*?"<>|]/g, ' ').trim().slice(0, 40); if (!t) return;
+    addTheme(t); cur = t; save(); all();
+  };
+  document.querySelector('[data-a=renth]').onclick = function () {
+    var t = (prompt('「' + cur + '」 주제의 새 이름', cur) || '').replace(/[\\/:*?"<>|]/g, ' ').trim().slice(0, 40); if (!t || t === cur) return;
+    Object.keys(favs).forEach(function (k) { var th = favs[k].th; if (th[cur]) { delete th[cur]; th[t] = 1; } });
+    themes[themes.indexOf(cur)] = t; themes = themes.filter(function (x, i) { return themes.indexOf(x) === i; }); cur = t; save(); all();
+  };
+  document.querySelector('[data-a=delth]').onclick = function () {
+    var n = Object.keys(favs).filter(function (k) { return favs[k].th[cur]; }).length;
+    if (!confirm('「' + cur + '」 주제를 지울까요?' + (n ? '\n이 주제에 넣은 ' + n + '장의 ★ 표시가 빠집니다 (사진은 그대로)' : ''))) return;
+    Object.keys(favs).forEach(function (k) { delete favs[k].th[cur]; if (!Object.keys(favs[k].th).length) delete favs[k]; });
+    themes = themes.filter(function (x) { return x !== cur; }); if (!themes.length) themes = [DEF]; cur = themes[0]; save(); all();
+  };
   // ----- 정렬 -----
   var ctr = null, nb = document.querySelector('[data-s=near]');
   function km(f) { var la = +f.dataset.lat, lo = +f.dataset.lng, R = Math.PI / 180, x = (lo - ctr.lng) * R * Math.cos((la + ctr.lat) / 2 * R), y = (la - ctr.lat) * R; return Math.sqrt(x * x + y * y) * 6371; }
@@ -2390,34 +2425,32 @@ function albumClient() {
     a.forEach(function (f) { g.appendChild(f); }); mark(m);
   }
   [].forEach.call(bs, function (b) { b.onclick = function () { run(b.dataset.s); }; });
-  // ----- 즐겨찾기만 보기 -----
+  // ----- 이 주제만 보기 -----
   var fb = document.querySelector('[data-f=fav]'), favOnly = lsGet('albumFav') === '1';
-  function favShow() { fb.classList.toggle('on', favOnly); figs.forEach(function (f) { f.style.display = favOnly && !isFav(f) ? 'none' : ''; }); lsSet('albumFav', favOnly ? '1' : ''); }
+  function favShow() { fb.classList.toggle('on', favOnly); fb.textContent = '★ 「' + cur + '」만 보기'; figs.forEach(function (f) { f.style.display = favOnly && !isFav(f) ? 'none' : ''; }); lsSet('albumFav', favOnly ? '1' : ''); }
   fb.onclick = function () { favOnly = !favOnly; favShow(); };
+  function all() { figs.forEach(paint); fillThemes(); favShow(); favCount(); }
   // ----- 사진마다 -----
   figs.forEach(function (f) {
-    paint(f);
-    f.querySelector('.fav').onclick = function (e) { e.preventDefault(); setFav(f, !isFav(f)); saveFavs(); paint(f); favShow(); favCount(); };
+    f.querySelector('.fav').onclick = function (e) { e.preventDefault(); setFav(f, cur, !isFav(f)); save(); all(); };
     f.querySelector('.near').onclick = function (e) { e.preventDefault(); ctr = { lat: +f.dataset.lat, lng: +f.dataset.lng, f: f }; run('near'); window.scrollTo({ top: 0, behavior: 'smooth' }); };
     f.querySelector('.pick').onchange = function () { f.classList.toggle('picked', this.checked); selBar(); };
   });
   // ----- 여러 장 선택 -----
   var bar = document.querySelector('.selbar');
   function picked() { return figs.filter(function (f) { return f.querySelector('.pick').checked && f.style.display !== 'none'; }); }
-  function selBar() { var n = picked().length; bar.querySelector('.n').textContent = n; bar.classList.toggle('show', n > 0); }
+  function selBar() { var n = picked().length; bar.querySelector('.n').textContent = n; bar.querySelector('[data-a=fav]').textContent = '★ 「' + cur + '」에 넣기'; bar.querySelector('[data-a=unfav]').textContent = '☆ 「' + cur + '」에서 빼기'; bar.classList.toggle('show', n > 0); }
   function pickAll(on) { figs.forEach(function (f) { if (f.style.display === 'none') return; var c = f.querySelector('.pick'); c.checked = on; f.classList.toggle('picked', on); }); selBar(); }
   bar.querySelector('[data-a=all]').onclick = function () { pickAll(true); };
   bar.querySelector('[data-a=none]').onclick = function () { pickAll(false); };
-  bar.querySelector('[data-a=fav]').onclick = function () { picked().forEach(function (f) { setFav(f, true); paint(f); }); saveFavs(); favShow(); favCount(); pickAll(false); };
-  bar.querySelector('[data-a=unfav]').onclick = function () { picked().forEach(function (f) { setFav(f, false); paint(f); }); saveFavs(); favShow(); favCount(); pickAll(false); };
+  bar.querySelector('[data-a=fav]').onclick = function () { picked().forEach(function (f) { setFav(f, cur, true); }); save(); pickAll(false); all(); };
+  bar.querySelector('[data-a=unfav]').onclick = function () { picked().forEach(function (f) { setFav(f, cur, false); }); save(); pickAll(false); all(); };
   bar.querySelector('[data-a=del]').onclick = function () {
     var p = picked(); if (!p.length) return;
     var many = p.map(function (f) { return f.dataset.lat + ',' + f.dataset.lng; }).join(';');
     location.href = p[0].querySelector('.del').getAttribute('href') + '&many=' + encodeURIComponent(many);
   };
-  // ----- ★ 즐겨찾기 모으기 (캡처화면\★ 즐겨찾기 폴더로 복사) -----
-  var cb = document.querySelector('[data-a=collect]');
-  function favCount() { var n = Object.keys(favs).length; cb.textContent = '📁 ★ 즐겨찾기 모으기 (' + n + '장)'; }
+  // ----- 폴더 (캡처화면) -----
   function idb(fn) {
     return new Promise(function (ok, no) {
       var r = indexedDB.open('kvt_album', 1);
@@ -2439,35 +2472,76 @@ function albumClient() {
     }
     return h;
   }
+  async function readFile(root, k) { var j = k.lastIndexOf('/'), dn = j >= 0 ? k.slice(0, j) : ''; return (await (dn ? await root.getDirectoryHandle(dn) : root).getFileHandle(k.slice(j + 1))).getFile(); }
+  async function writeFile(dir, name, data) { var w = await (await dir.getFileHandle(name, { create: true })).createWritable(); await w.write(data); await w.close(); }
+  // 공유용 한 파일: 사진을 줄여(JPEG) html 안에 넣음 → 카톡·메일로 파일 하나만 보내면 됨
+  async function smallJpeg(file) {
+    var bmp = await createImageBitmap(file), s = Math.min(1, 1400 / bmp.width), cv = document.createElement('canvas');
+    cv.width = Math.round(bmp.width * s); cv.height = Math.round(bmp.height * s); cv.getContext('2d').drawImage(bmp, 0, 0, cv.width, cv.height);
+    return cv.toDataURL('image/jpeg', 0.8);
+  }
+  function page(t, items, srcOf, note) {
+    var cards = items.map(function (s, i) {
+      return '<figure><a href="' + esc(s.g) + '" target="_blank"><img src="' + srcOf(s, i) + '" loading="lazy"></a><figcaption>' +
+        (s.memo ? '📝 <b>' + esc(s.memo) + '</b><br>' : '') + '<b>' + esc(s.addr || s.when) + '</b>' + (s.addr ? ' · ' + esc(s.when) : '') +
+        '<br>📍 ' + esc(s.lat) + ', ' + esc(s.lng) + '<br><a href="' + esc(s.g) + '" target="_blank">카카오맵 로드뷰에서 이 장면 열기 ↗</a></figcaption></figure>';
+    }).join('');
+    return '<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>★ ' + esc(t) + '</title><style>body{margin:0;padding:20px;font:14px/1.5 "Malgun Gothic",sans-serif;background:#f3f5f8;color:#1d2433}h1{font-size:22px;margin:0 0 4px;color:#e03131}p{color:#667085;margin:0 0 18px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px}figure{margin:0;background:#fff;border:1px solid #dde1e8;border-radius:10px;overflow:hidden}figure img{display:block;width:100%}figcaption{padding:10px 12px;font-size:13px}a{color:#1a73e8}</style></head><body>' +
+      '<h1>★ ' + esc(t) + '</h1><p>모두 ' + items.length + '곳 · ' + note + '</p><div class="grid">' + cards + '</div></body></html>';
+  }
+  // ----- 📁 주제별 모으기 + 공유용 한 파일 -----
+  var cb = document.querySelector('[data-a=collect]');
+  function favCount() { cb.textContent = '📁 주제별로 모으기·공유 파일 만들기 (' + Object.keys(favs).length + '장)'; }
   cb.onclick = async function () {
     var keys = Object.keys(favs);
-    if (!keys.length) { alert('즐겨찾기한 사진이 없습니다. 사진 아래 ☆ 즐겨찾기를 먼저 눌러 주세요.'); return; }
+    if (!keys.length) { alert('즐겨찾기한 사진이 없습니다. 사진 아래 ☆를 먼저 눌러 주세요.'); return; }
     var root; try { root = await capRoot(); } catch (e) { if (e.name !== 'AbortError') alert('폴더를 열지 못했습니다: ' + e.message); return; }
     if (!root) return;
-    cb.disabled = true; cb.textContent = '📁 모으는 중…';
-    var out = await root.getDirectoryHandle('★ 즐겨찾기', { create: true }), n = 0, skip = 0, miss = 0, got = [];
-    for (var i = 0; i < keys.length; i++) {
-      var k = keys[i], j = k.lastIndexOf('/'), dn = j >= 0 ? k.slice(0, j) : '', fn = k.slice(j + 1);
-      try {
-        var src = await (await (dn ? await root.getDirectoryHandle(dn) : root).getFileHandle(fn)).getFile(), same = false;
-        try { var old = await (await out.getFileHandle(fn)).getFile(); same = old.size === src.size; } catch (e) {}
-        if (same) skip++; else { var w = await (await out.getFileHandle(fn, { create: true })).createWritable(); await w.write(src); await w.close(); n++; }
-        got.push(Object.assign({ file: fn }, favs[k]));
-      } catch (e) { miss++; }
+    cb.disabled = true;
+    var top = await root.getDirectoryHandle('★ 즐겨찾기', { create: true }), rep = [], miss = 0;
+    var used = themes.filter(function (t) { return keys.some(function (k) { return favs[k].th[t]; }); });
+    for (var ti = 0; ti < used.length; ti++) {
+      var t = used[ti], out = await top.getDirectoryHandle(t, { create: true }), got = [], n = 0;
+      cb.textContent = '📁 「' + t + '」 모으는 중…';
+      var ks = keys.filter(function (k) { return favs[k].th[t]; });
+      for (var i = 0; i < ks.length; i++) {
+        var k = ks[i], fn = k.slice(k.lastIndexOf('/') + 1);
+        try {
+          var src = await readFile(root, k), same = false;
+          try { same = (await (await out.getFileHandle(fn)).getFile()).size === src.size; } catch (e) {}
+          if (!same) { await writeFile(out, fn, src); n++; }
+          got.push(Object.assign({ key: k, file: fn, src: src }, favs[k]));
+        } catch (e) { miss++; }
+      }
+      got.sort(function (a, b) { return (a.memo || '\uffff').localeCompare(b.memo || '\uffff', 'ko', { numeric: true }); });
+      await writeFile(out, t + ' 앨범.html', page(t, got, function (s) { return esc(encodeURIComponent(s.file)); }, '사진을 누르면 카카오맵에서 그 장소가 열립니다 (이 폴더째 보내면 받는 사람도 볼 수 있음)'));
+      await writeFile(out, t + ' 목록.json', JSON.stringify({ theme: t, items: got.map(function (s) { var o = {}; for (var x in s) if (x !== 'src' && x !== 'th') o[x] = s[x]; return o; }) }, null, 1));
+      cb.textContent = '📁 「' + t + '」 공유 파일 만드는 중…';
+      var data = [];
+      for (var j = 0; j < got.length; j++) { try { data.push(await smallJpeg(got[j].src)); } catch (e) { data.push(''); } }
+      await writeFile(top, '★ ' + t + ' (공유용 한 파일).html', page(t, got, function (s, i) { return data[i]; }, '사진을 누르면 카카오맵에서 그 장소가 열립니다'));
+      rep.push('「' + t + '」 ' + got.length + '장 (새로 복사 ' + n + ')');
     }
-    got.sort(function (a, b) { return (a.memo || '\uffff').localeCompare(b.memo || '\uffff', 'ko', { numeric: true }); });
-    var cards = got.map(function (s) {
-      return '<figure><a href="' + esc(s.g) + '" target="_blank"><img src="' + esc(encodeURIComponent(s.file)) + '" loading="lazy"></a><figcaption>' +
-        (s.memo ? '📝 <b>' + esc(s.memo) + '</b><br>' : '') + '<b>' + esc(s.addr || s.when) + '</b>' + (s.addr ? ' · ' + esc(s.when) : '') +
-        '<br>📍 ' + esc(s.lat) + ', ' + esc(s.lng) + '<br><a href="' + esc(s.g) + '" target="_blank">카카오맵에서 열기 ↗</a></figcaption></figure>';
-    }).join('');
-    var html = '<!DOCTYPE html><html lang="ko"><head><meta charset="utf-8"><title>★ 즐겨찾기 앨범</title><style>body{margin:0;padding:24px;font:14px/1.5 "Malgun Gothic",sans-serif;background:#f3f5f8;color:#1d2433}h1{font-size:22px;margin:0 0 4px;color:#e03131}p{color:#667085;margin:0 0 20px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:16px}figure{margin:0;background:#fff;border:1px solid #dde1e8;border-radius:10px;overflow:hidden}figure img{display:block;width:100%}figcaption{padding:10px 12px;font-size:13px}a{color:#1a73e8}</style></head><body>' +
-      '<h1>★ 즐겨찾기 앨범</h1><p>모두 ' + got.length + '장 · 앨범의 「📁 ★ 즐겨찾기 모으기」를 누를 때마다 새로 만들어집니다 (사진은 복사본, 원본은 나라 폴더에 그대로)</p><div class="grid">' + cards + '</div></body></html>';
-    var aw = await (await out.getFileHandle('★ 즐겨찾기 앨범.html', { create: true })).createWritable(); await aw.write(html); await aw.close();
     cb.disabled = false; favCount();
-    alert('★ 즐겨찾기 ' + got.length + '장을 「캡처화면\\★ 즐겨찾기」 폴더에 모았습니다.\n새로 복사 ' + n + '장 · 이미 있음 ' + skip + '장' + (miss ? ' · 사진 파일이 없어 못 모음 ' + miss + '장' : '') + '\n폴더 안의 「★ 즐겨찾기 앨범.html」로 볼 수 있습니다.');
+    alert('캡처화면\\★ 즐겨찾기 폴더에 모았습니다.\n' + rep.join('\n') + (miss ? '\n(사진 파일이 없어 못 모은 사진 ' + miss + '장)' : '') +
+      '\n\n· 주제마다 폴더 하나(사진 + 앨범 + 목록 파일)\n· 다른 사람에게는 「★ 주제 (공유용 한 파일).html」 하나만 보내면 됩니다');
   };
-  favCount(); favShow();
+  // ----- ↩ 되살리기 (목록 파일에서 ★ 표시 불러오기) -----
+  document.querySelector('[data-a=restore]').onclick = async function () {
+    var root; try { root = await capRoot(); } catch (e) { if (e.name !== 'AbortError') alert('폴더를 열지 못했습니다: ' + e.message); return; }
+    if (!root) return;
+    var top; try { top = await root.getDirectoryHandle('★ 즐겨찾기'); } catch (e) { alert('캡처화면\\★ 즐겨찾기 폴더가 없습니다. 먼저 「주제별로 모으기」를 한 번 해야 목록 파일이 생깁니다.'); return; }
+    var n = 0, tn = 0;
+    for await (var ent of top.values()) {
+      if (ent.kind !== 'directory') continue;
+      try {
+        var js = JSON.parse(await (await (await ent.getFileHandle(ent.name + ' 목록.json')).getFile()).text()), t = js.theme || ent.name; tn++; addTheme(t);
+        (js.items || []).forEach(function (s) { if (!s.key) return; var v = favs[s.key]; if (!v) { v = favs[s.key] = {}; for (var x in s) if (x !== 'key' && x !== 'file') v[x] = s[x]; v.th = {}; } if (!v.th[t]) { v.th[t] = 1; n++; } });
+      } catch (e) {}
+    }
+    save(); all(); alert('목록 파일 ' + tn + '개에서 ★ 표시 ' + n + '개를 되살렸습니다.');
+  };
+  all();
   run(lsGet('albumSort') || 'memo');
 }
 async function writeAlbum(dir, src0, isRoot, title, fname) {
@@ -2500,7 +2574,7 @@ async function writeAlbum(dir, src0, isRoot, title, fname) {
  figcaption{padding:10px 12px;font-size:13px} a{color:#1a73e8}
  a.fav{color:#e03131;font-weight:bold} a.fav.on{background:#e03131;color:#fff;padding:1px 7px;border-radius:4px;text-decoration:none}
  .favb{background:#e03131;color:#fff;font-size:12px;font-weight:bold;padding:1px 7px;border-radius:4px}
- .sort .hint{font-size:12px} .sort{margin:0 0 10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;color:#667085}
+ .sort select{border:1px solid #e03131;border-radius:16px;padding:4px 8px;font:13px "Malgun Gothic",sans-serif;color:#e03131;font-weight:bold} .favrow{color:#e03131;font-weight:bold} .sort .hint{font-size:12px} .sort{margin:0 0 10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;color:#667085}
  .sort button{border:1px solid #c9d1dd;background:#fff;border-radius:16px;padding:4px 12px;font:13px "Malgun Gothic",sans-serif;cursor:pointer}
  .sort button.on{background:#1a73e8;color:#fff;border-color:#1a73e8}
  .sort button.red{color:#e03131;border-color:#e03131;font-weight:bold} .sort button.red.on{background:#e03131;color:#fff}
@@ -2511,8 +2585,9 @@ async function writeAlbum(dir, src0, isRoot, title, fname) {
 </style></head><body>
 <h1>📷 로드뷰 캡처 앨범${title ? ' · ' + esc(title) : ''}</h1>
 <p class="sub">사진을 누르면 카카오맵에서 그 장소·그 방향의 로드뷰가 열립니다. 모두 ${list.length}장 · 사진 왼쪽 위 칸을 체크하면 여러 장을 한꺼번에 지우거나 즐겨찾기할 수 있습니다.</p>
-<div class="sort">정렬: <button data-s="memo">🔤 메모 가나다순</button><button data-s="new">🕒 최신순</button><button data-s="old">🕒 오래된순</button><button data-s="near" hidden>📍 가까운 순</button> <button data-f="fav" class="red" title="즐겨찾기한 사진만 보기">★ 즐겨찾기만</button> <button data-a="collect" class="red" title="모든 앨범의 ★ 사진을 캡처화면\\★ 즐겨찾기 폴더에 복사">📁 ★ 즐겨찾기 모으기</button><span class="hint">· 「📍 여기서 가까운 순」을 누르면 그 사진에서 가까운 순서로 늘어놓습니다</span></div>
-<div class="selbar"><b>선택한 <span class="n">0</span>장:</b> <button data-a="fav" class="r">★ 즐겨찾기</button><button data-a="unfav">☆ 즐겨찾기 해제</button><button data-a="del" class="d">🗑 지우기</button> <button data-a="all">보이는 사진 모두 선택</button><button data-a="none">선택 해제</button></div>
+<div class="sort">정렬: <button data-s="memo">🔤 메모 가나다순</button><button data-s="new">🕒 최신순</button><button data-s="old">🕒 오래된순</button><button data-s="near" hidden>📍 가까운 순</button> <span class="hint">· 「📍 여기서 가까운 순」을 누르면 그 사진에서 가까운 순서로 늘어놓습니다</span></div>
+<div class="sort favrow">★ 주제: <select class="th" title="☆를 누르면 이 주제에 들어갑니다"></select><button data-a="newth">＋ 새 주제</button><button data-a="renth">이름 바꾸기</button><button data-a="delth">주제 지우기</button> <button data-f="fav" class="red" title="고른 주제의 사진만 보기">★ 이 주제만 보기</button> <button data-a="collect" class="red" title="주제마다 캡처화면\\★ 즐겨찾기\\주제 폴더에 사진·앨범을 모으고, 다른 사람에게 보낼 한 파일도 만듭니다">📁 주제별로 모으기·공유 파일 만들기</button><button data-a="restore" title="크롬 데이터가 지워졌거나 다른 PC일 때, 모아 둔 목록 파일에서 ★ 표시를 되살립니다">↩ 되살리기</button></div>
+<div class="selbar"><b>선택한 <span class="n">0</span>장:</b> <button data-a="fav" class="r">★ 넣기</button><button data-a="unfav">☆ 빼기</button><button data-a="del" class="d">🗑 지우기</button> <button data-a="all">보이는 사진 모두 선택</button><button data-a="none">선택 해제</button></div>
 <div class="grid">${cards}
 </div>
 <scr${''}ipt>
@@ -3844,13 +3919,13 @@ async function syncPhotosDown() {   // GitHub → PC 캡처 폴더 (맞추기 �
 }
 // 예전에 만든 앨범·사진 페이지의 '카카오뷰서광풍앱에서 열기' 주소 고치기 (한 번)
 async function fixAlbumLinksOnce() {
-  if (FLOAT || !FS_OK || lsGet('kvt_albumV') === '11') return;
+  if (FLOAT || !FS_OK || lsGet('kvt_albumV') === '12') return;
   const dir = await readyDir(); if (!dir) return;
   try {
     const root = await capRoot(dir);
     await healShotDirs(root);
     for (const sh of shots) if (sh.page && sh.dir && isOwnShot(sh)) { try { await writePhotoPage(await root.getDirectoryHandle(sh.dir), sh.page, sh); } catch (e) {} }
-    await writeAlbums(root); lsSet('kvt_albumV', '11');
+    await writeAlbums(root); lsSet('kvt_albumV', '12');
   } catch (e) { console.warn(e); }
 }
 function syncInit() {
