@@ -1144,7 +1144,7 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-22v';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
+const APP_VER = '2026-12-22w';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
 const fsend = m => { try { if (FCH) FCH.postMessage(m); } catch (e) {} };
@@ -2073,7 +2073,7 @@ async function copyFavsToFolder() {
       n++; list.push({ ...sh, dir: '' });
     } catch (e) { miss++; }
   }
-  if (list.length) await writeAlbum(fd, list, false, '⭐ 즐겨찾기', '⭐ 즐겨찾기 앨범.html');
+  if (list.length) await writeAlbum(fd, list, false, '★ 즐겨찾기', '⭐ 즐겨찾기 앨범.html');
   toast(`⭐ 즐겨찾기 사진 ${n}장을 캡처화면\\${FAV_DIR} 폴더에 복사했습니다${miss ? ` (${miss}장은 이 PC에 사진 파일이 없음)` : ''}`);
 }
 // 🗑 캡처 완전히 지우기: 기록(지도·목록·동기화) + 사진 파일(png)·사진 페이지(html) + 앨범
@@ -2307,7 +2307,7 @@ async function writePhotoPage(dir, name, sh) {
 img{max-width:100%;max-height:86vh;display:block;margin:0 auto;cursor:pointer} p{margin:10px} a{color:#8ab4f8}</style></head><body>
 <a href="${esc(g)}" title="카카오맵 로드뷰에서 이 장면 열기"><img src="${esc(encodeURIComponent(sh.file))}" alt="${esc(sh.file)}"></a>
 <p>${sh.memo ? '📝 <b>' + esc(sh.memo) + '</b> · ' : ''}<b>${esc(sh.addr || '')}</b> 📍 ${sh.lat.toFixed(6)}, ${sh.lng.toFixed(6)} · ${esc(sh.when)}<br>
-사진을 누르면 카카오맵에서 이 장면이 열립니다 · <a href="${esc(g)}">카카오맵에서 열기 ↗</a> · <a href="${esc(myViewerUrl(sh, 2))}">카카오뷰서광풍앱에서 열기</a> · <a href="${esc(webViewerUrl(sh))}">🌐 인터넷 앱에서 열기</a> · <a href="${esc(editUrl(sh, 2))}">✏️ 메모 고치기</a> · <a href="${esc(editUrl(sh, 2, 'del'))}" style="color:#c92a2a">🗑 지우기</a> · <a href="${esc(editUrl(sh, 2, 'fav'))}" style="color:#e67700">${sh.fav ? '⭐ 즐겨찾기 해제' : '☆ 즐겨찾기'}</a></p>
+사진을 누르면 카카오맵에서 이 장면이 열립니다 · <a href="${esc(g)}">카카오맵에서 열기 ↗</a> · <a href="${esc(myViewerUrl(sh, 2))}">카카오뷰서광풍앱에서 열기</a> · <a href="${esc(webViewerUrl(sh))}">🌐 인터넷 앱에서 열기</a> · <a href="${esc(editUrl(sh, 2))}">✏️ 메모 고치기</a> · <a href="${esc(editUrl(sh, 2, 'del'))}" style="color:#c92a2a">🗑 지우기</a> · <a href="${esc(editUrl(sh, 2, 'fav'))}" style="${sh.fav ? 'background:#e03131;color:#fff;padding:1px 7px;border-radius:4px;font-weight:bold;text-decoration:none' : 'color:#e03131;font-weight:bold'}">${sh.fav ? '★ 즐겨찾기 해제' : '☆ 즐겨찾기'}</a></p>
 </body></html>`;
   const fh = await dir.getFileHandle(name, { create: true });
   const w = await fh.createWritable(); await w.write(html); await w.close();
@@ -2349,7 +2349,7 @@ async function writeAlbums(root) {
   const now = [];
   for (const [fname, g] of groups) { if (await writeAlbum(root, g.list, true, `${g.cty} · ${g.lname}`, fname)) now.push(fname); }
   const favs = shots.filter(sh => sh.fav && !isVid(sh));   // ⭐ 모든 나라·레이어의 즐겨찾기를 한 앨범에
-  if (favs.length && await writeAlbum(root, favs, true, '⭐ 즐겨찾기 (모든 나라·레이어)', FAV_ALBUM)) now.push(FAV_ALBUM);
+  if (favs.length && await writeAlbum(root, favs, true, '★ 즐겨찾기 (모든 나라·레이어)', FAV_ALBUM)) now.push(FAV_ALBUM);
   for (const old of made) if (!now.includes(old)) { try { await root.removeEntry(old); } catch (e) {} }   // 사진이 없어진 앨범(이 앱이 만든 것만) 지우기
   lsSet('kvt_albums', JSON.stringify(now));
 }
@@ -2360,11 +2360,11 @@ async function writeAlbum(dir, src0, isRoot, title, fname) {
   const cards = list.map((sh, i) => `
   <figure data-i="${i}" data-memo="${esc(sh.memo || '')}" data-lat="${(+sh.lat).toFixed(6)}" data-lng="${(+sh.lng).toFixed(6)}" data-fav="${sh.fav ? 1 : 0}">
     ${sh.phone ? `<a class="nophoto" href="${esc(gmapsPanoUrl(sh))}" target="_blank">📱 폰에서 기록한 장소<br><small>사진은 폰 갤러리에 있습니다</small></a>` : `<a href="${esc(gmapsPanoUrl(sh))}" target="_blank" title="카카오맵 로드뷰에서 이 장면 열기"><img src="${esc(srcOf(sh))}" loading="lazy" alt="${esc(sh.file)}"></a>`}
-    <figcaption>${sh.fav ? '<span style="color:#f59f00;font-size:16px" title="즐겨찾기">⭐</span> ' : ''}${sh.memo ? '📝 <b>' + esc(sh.memo) + '</b><br>' : (sh.fav ? '<br>' : '')}<b>${esc(sh.addr || sh.when)}</b>${sh.addr ? ' · ' + esc(sh.when) : ''}<br>
+    <figcaption>${sh.fav ? '<span style="background:#e03131;color:#fff;font-size:12px;font-weight:bold;padding:1px 7px;border-radius:4px" title="즐겨찾기">★ 즐겨찾기</span> ' : ''}${sh.memo ? '📝 <b>' + esc(sh.memo) + '</b><br>' : (sh.fav ? '<br>' : '')}<b>${esc(sh.addr || sh.when)}</b>${sh.addr ? ' · ' + esc(sh.when) : ''}<br>
       📍 ${sh.lat.toFixed(6)}, ${sh.lng.toFixed(6)}<br>
       <a href="${esc(gmapsPanoUrl(sh))}" target="_blank">카카오맵에서 열기 ↗</a> ·
       <a href="${esc(myViewerUrl(sh, isRoot ? 1 : 2))}">카카오뷰서광풍앱에서 열기</a> · <a href="${esc(webViewerUrl(sh))}">🌐 인터넷 앱</a><br>
-      <a href="${esc(editUrl(sh, isRoot ? 1 : 2))}" title="앱이 열리면서 메모를 묻고, 앨범의 메모 글을 고칩니다">✏️ 메모 고치기</a> · <a href="${esc(editUrl(sh, isRoot ? 1 : 2, 'del'))}" style="color:#c92a2a" title="앱이 열리면서 묻고, 기록·사진 파일·앨범에서 모두 지웁니다">🗑 지우기</a> · <a href="${esc(editUrl(sh, isRoot ? 1 : 2, 'fav'))}" style="color:#e67700" title="앱이 열리면서 즐겨찾기를 켜거나 끕니다">${sh.fav ? '⭐ 즐겨찾기 해제' : '☆ 즐겨찾기'}</a> · <a href="#" class="near" title="이 사진에서 가까운 순서로 다시 늘어놓기">📍 여기서 가까운 순</a><span class="dist"></span></figcaption>
+      <a href="${esc(editUrl(sh, isRoot ? 1 : 2))}" title="앱이 열리면서 메모를 묻고, 앨범의 메모 글을 고칩니다">✏️ 메모 고치기</a> · <a href="${esc(editUrl(sh, isRoot ? 1 : 2, 'del'))}" style="color:#c92a2a" title="앱이 열리면서 묻고, 기록·사진 파일·앨범에서 모두 지웁니다">🗑 지우기</a> · <a href="${esc(editUrl(sh, isRoot ? 1 : 2, 'fav'))}" style="${sh.fav ? 'background:#e03131;color:#fff;padding:1px 7px;border-radius:4px;font-weight:bold;text-decoration:none' : 'color:#e03131;font-weight:bold'}" title="앱이 열리면서 즐겨찾기를 켜거나 끕니다">${sh.fav ? '★ 즐겨찾기 해제' : '☆ 즐겨찾기'}</a> · <a href="#" class="near" title="이 사진에서 가까운 순서로 다시 늘어놓기">📍 여기서 가까운 순</a><span class="dist"></span></figcaption>
   </figure>`).join('');
   const html = `<!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><title>${esc(title ? title + ' 앨범' : '캡처 앨범')}</title>
@@ -2379,11 +2379,12 @@ async function writeAlbum(dir, src0, isRoot, title, fname) {
  .sort .hint{font-size:12px} .sort{margin:0 0 14px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;color:#667085}
  .sort button{border:1px solid #c9d1dd;background:#fff;border-radius:16px;padding:4px 12px;font:13px "Malgun Gothic",sans-serif;cursor:pointer}
  .sort button.on{background:#1a73e8;color:#fff;border-color:#1a73e8}
+ .sort button[data-f].on{background:#e03131 !important;color:#fff !important}
  .dist{display:block;color:#e8590c;font-weight:bold;margin-top:2px} figure.center{outline:3px solid #e8590c}
 </style></head><body>
 <h1>📷 로드뷰 캡처 앨범${title ? ' · ' + esc(title) : ''}</h1>
 <p class="sub">사진을 누르면 카카오맵에서 그 장소·그 방향의 로드뷰가 열립니다. 모두 ${list.length}장 · 이 페이지는 캡처할 때마다 자동으로 새로 만들어집니다.</p>
-<div class="sort">정렬: <button data-s="memo">🔤 메모 가나다순</button><button data-s="new">🕒 최신순</button><button data-s="old">🕒 오래된순</button><button data-s="near" hidden>📍 가까운 순</button> <button data-f="fav" title="즐겨찾기한 사진만 보기">⭐ 즐겨찾기만</button><span class="hint">· 사진 아래 「📍 여기서 가까운 순」을 누르면 그 사진에서 가까운 순서로 늘어놓습니다</span></div>
+<div class="sort">정렬: <button data-s="memo">🔤 메모 가나다순</button><button data-s="new">🕒 최신순</button><button data-s="old">🕒 오래된순</button><button data-s="near" hidden>📍 가까운 순</button> <button data-f="fav" title="즐겨찾기한 사진만 보기" style="color:#e03131;border-color:#e03131;font-weight:bold">★ 즐겨찾기만</button><span class="hint">· 사진 아래 「📍 여기서 가까운 순」을 누르면 그 사진에서 가까운 순서로 늘어놓습니다</span></div>
 <div class="grid">${cards}
 </div>
 <scr${''}ipt>
@@ -3744,13 +3745,13 @@ async function syncPhotosDown() {   // GitHub → PC 캡처 폴더 (맞추기 �
 }
 // 예전에 만든 앨범·사진 페이지의 '카카오뷰서광풍앱에서 열기' 주소 고치기 (한 번)
 async function fixAlbumLinksOnce() {
-  if (FLOAT || !FS_OK || lsGet('kvt_albumV') === '9') return;
+  if (FLOAT || !FS_OK || lsGet('kvt_albumV') === '10') return;
   const dir = await readyDir(); if (!dir) return;
   try {
     const root = await capRoot(dir);
     await healShotDirs(root);
     for (const sh of shots) if (sh.page && sh.dir && isOwnShot(sh)) { try { await writePhotoPage(await root.getDirectoryHandle(sh.dir), sh.page, sh); } catch (e) {} }
-    await writeAlbums(root); lsSet('kvt_albumV', '9');
+    await writeAlbums(root); lsSet('kvt_albumV', '10');
   } catch (e) { console.warn(e); }
 }
 function syncInit() {
