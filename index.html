@@ -456,8 +456,8 @@
   <div class="slHead"><b>📋 캡처·기록 목록</b> <span id="slCount"></span><button id="slClose" title="닫기">×</button></div>
   <input id="slSearch" type="search" placeholder="메모·주소·날짜로 찾기 (예: 강가, 일본, 2026-12)" autocomplete="off">
   <div id="slItems"></div>
-  <div class="slNote"><button id="slTidy" title="예전 캡처(레이어 폴더)를 캡처화면\나라 폴더로 옮기고, 예전 캡처 앨범.html 지우기">📦 예전 캡처를 나라 폴더로 정리</button> 새 캡처는 캡처화면\<b>나라</b> 폴더에, 앨범은 캡처화면\<b>나라_앨범(레이어).html</b>로 저장됩니다.</div>
-  <div class="slNote">✏️ 메모를 고치면 앱과 앨범의 메모 글이 바뀝니다(사진 파일 이름은 그대로). 지워도 사진 파일은 지워지지 않습니다.</div>
+  <div class="slNote"> <button id="slFavCopy" title="즐겨찾기한 사진을 캡처화면\⭐ 즐겨찾기 폴더에 복사 (원본은 그대로)">⭐ 즐겨찾기 사진을 한 폴더로 복사</button> <button id="slTidy" title="예전 캡처(레이어 폴더)를 캡처화면\나라 폴더로 옮기고, 예전 캡처 앨범.html 지우기">📦 예전 캡처를 나라 폴더로 정리</button> 새 캡처는 캡처화면\<b>나라</b> 폴더에, 앨범은 캡처화면\<b>나라_앨범(레이어).html</b>로 저장됩니다.</div>
+  <div class="slNote">✏️ 메모를 고치면 앱과 앨범의 메모 글이 바뀝니다(사진 파일 이름은 그대로). 🗑 지우면 사진 파일까지 지워집니다. ⭐ 즐겨찾기는 캡처화면\⭐ 즐겨찾기_앨범.html 에 모여 보입니다.</div>
 </div></div>
 <script>
 // =====================================================================
@@ -1125,7 +1125,7 @@ window.initApp = async function () {
   $('oCover').onchange = () => coverage.setMap($('oCover').checked ? map : null);
   $('oFollow').onchange = () => { if ($('oFollow').checked && pano.getPosition()) map.panTo(pano.getPosition()); };
   if (window.__appInitHook) window.__appInitHook();   // 카카오 앱이 덧붙이는 준비
-  if (!FLOAT && /^(edit|del)$/.test(new URLSearchParams(BOOT_Q).get('memo') || '')) setTimeout(async () => {   // 앨범의 ✏️ 메모 고치기
+  if (!FLOAT && /^(edit|del|fav)$/.test(new URLSearchParams(BOOT_Q).get('memo') || '')) setTimeout(async () => {   // 앨범의 ✏️ 메모 고치기
     const qq = new URLSearchParams(BOOT_Q), la = +qq.get('lat'), lo = +qq.get('lng');
     // 기록이 늦게 불러와질 수 있으니 최대 20초까지 기다리며 찾기 (좌표가 가장 가까운 사진, 약 3m 안)
     const dm = x => Math.hypot((+x.lat - la) * 111320, (+x.lng - lo) * 111320 * Math.cos(la * Math.PI / 180));
@@ -1137,13 +1137,14 @@ window.initApp = async function () {
     }
     if (!sh) { console.warn('memo edit: no shot', la, lo, n, best); await memoBox(null, `이 사진의 기록이 지금 열린 앱에는 없습니다.\n(여기 있는 기록 ${n}개 · 가장 가까운 기록 ${isFinite(best) ? Math.round(best) + 'm' : '없음'})\n\n사진을 찍은 앱(기록이 들어 있는 브라우저, 예: 크롬의 인터넷 앱)에서 앨범을 열고 ✏️ 메모 고치기를 눌러 주세요.\n그 앱의 📋 캡처·기록 목록에서 고쳐도 됩니다.`); return; }
     if (qq.get('memo') === 'del') { await deleteShotFull(sh); return; }
+    if (qq.get('memo') === 'fav') { await toggleFav(sh); return; }
     const v = await memoBox(sh);
     if (v !== null) await changeShotMemo(sh, v);
   }, 1500);
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-22u';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
+const APP_VER = '2026-12-22v';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
 const fsend = m => { try { if (FCH) FCH.postMessage(m); } catch (e) {} };
@@ -2045,6 +2046,36 @@ function askBox(html, okLabel, danger) {
     setTimeout(() => bg.querySelector('[data-no]').focus(), 50);
   });
 }
+// ⭐ 즐겨찾기
+const FAV_ALBUM = '⭐ 즐겨찾기_앨범.html', FAV_DIR = '⭐ 즐겨찾기';
+async function toggleFav(sh) {
+  sh.fav = !sh.fav;
+  const L = shotLayer(sh) || layers[0];
+  await saveShots(); if (L) markLayer(L.id);
+  const d = FS_OK && await readyDir(); if (d) { try { await writeAlbums(await capRoot(d)); } catch (e) { console.error(e); } }
+  if ($('slItems')) renderShotList();
+  toast(`${sh.fav ? '⭐ 즐겨찾기에 넣었습니다' : '☆ 즐겨찾기에서 뺐습니다'}${sh.memo ? ' · ' + sh.memo : ''}${d ? ' · 앨범은 F5 · 모아 보기: 캡처화면\\' + FAV_ALBUM : ''}`);
+}
+// ⭐ 즐겨찾기 사진을 캡처화면\⭐ 즐겨찾기 폴더에 복사 (원본은 그대로) + 그 폴더 안 앨범
+async function copyFavsToFolder() {
+  const favs = shots.filter(sh => sh.fav && !isVid(sh));
+  if (!favs.length) { toast('즐겨찾기한 사진이 없습니다 (☆ 즐겨찾기를 먼저 눌러 주세요)'); return; }
+  let dir = await readyDir(); if (!dir) dir = await askConnect(); if (!dir) return;
+  const root = await capRoot(dir); await healShotDirs(root);
+  const fd = await root.getDirectoryHandle(FAV_DIR, { create: true });
+  let n = 0, miss = 0; const list = [];
+  for (const sh0 of favs) {
+    const g = !isOwnShot(sh0) && photoGot(sh0), sh = g ? { ...sh0, phone: false, file: g.fn, dir: g.dir } : sh0;
+    if (sh.phone || !sh.file) { miss++; continue; }
+    try {
+      const src = await (await (sh.dir ? await root.getDirectoryHandle(sh.dir) : root).getFileHandle(sh.file)).getFile();
+      const w = await (await fd.getFileHandle(sh.file, { create: true })).createWritable(); await w.write(src); await w.close();
+      n++; list.push({ ...sh, dir: '' });
+    } catch (e) { miss++; }
+  }
+  if (list.length) await writeAlbum(fd, list, false, '⭐ 즐겨찾기', '⭐ 즐겨찾기 앨범.html');
+  toast(`⭐ 즐겨찾기 사진 ${n}장을 캡처화면\\${FAV_DIR} 폴더에 복사했습니다${miss ? ` (${miss}장은 이 PC에 사진 파일이 없음)` : ''}`);
+}
 // 🗑 캡처 완전히 지우기: 기록(지도·목록·동기화) + 사진 파일(png)·사진 페이지(html) + 앨범
 async function deleteShotFull(sh) {
   const own = isOwnShot(sh), hasFile = FS_OK && own && !sh.phone && sh.file;
@@ -2211,6 +2242,7 @@ $('chipFill').onclick = () => fillPhoneShots();
 $('bShot').onclick = capture;
 $('bPanoShot').onclick = capture;
 $('slTidy').onclick = () => tidyShotsByCountry();
+$('slFavCopy').onclick = () => copyFavsToFolder();
 // 폰(화면 캡처 불가): 📷를 누르면 사진 없이 위치·주소·메모만 기록하고 지도에 📷 표시. 사진은 폰 캡처로.
 async function markSpot() {
   if (!pano || !pano.getPosition()) return;
@@ -2275,7 +2307,7 @@ async function writePhotoPage(dir, name, sh) {
 img{max-width:100%;max-height:86vh;display:block;margin:0 auto;cursor:pointer} p{margin:10px} a{color:#8ab4f8}</style></head><body>
 <a href="${esc(g)}" title="카카오맵 로드뷰에서 이 장면 열기"><img src="${esc(encodeURIComponent(sh.file))}" alt="${esc(sh.file)}"></a>
 <p>${sh.memo ? '📝 <b>' + esc(sh.memo) + '</b> · ' : ''}<b>${esc(sh.addr || '')}</b> 📍 ${sh.lat.toFixed(6)}, ${sh.lng.toFixed(6)} · ${esc(sh.when)}<br>
-사진을 누르면 카카오맵에서 이 장면이 열립니다 · <a href="${esc(g)}">카카오맵에서 열기 ↗</a> · <a href="${esc(myViewerUrl(sh, 2))}">카카오뷰서광풍앱에서 열기</a> · <a href="${esc(webViewerUrl(sh))}">🌐 인터넷 앱에서 열기</a> · <a href="${esc(editUrl(sh, 2))}">✏️ 메모 고치기</a> · <a href="${esc(editUrl(sh, 2, 'del'))}" style="color:#c92a2a">🗑 지우기</a></p>
+사진을 누르면 카카오맵에서 이 장면이 열립니다 · <a href="${esc(g)}">카카오맵에서 열기 ↗</a> · <a href="${esc(myViewerUrl(sh, 2))}">카카오뷰서광풍앱에서 열기</a> · <a href="${esc(webViewerUrl(sh))}">🌐 인터넷 앱에서 열기</a> · <a href="${esc(editUrl(sh, 2))}">✏️ 메모 고치기</a> · <a href="${esc(editUrl(sh, 2, 'del'))}" style="color:#c92a2a">🗑 지우기</a> · <a href="${esc(editUrl(sh, 2, 'fav'))}" style="color:#e67700">${sh.fav ? '⭐ 즐겨찾기 해제' : '☆ 즐겨찾기'}</a></p>
 </body></html>`;
   const fh = await dir.getFileHandle(name, { create: true });
   const w = await fh.createWritable(); await w.write(html); await w.close();
@@ -2316,6 +2348,8 @@ async function writeAlbums(root) {
   let made = []; try { made = JSON.parse(lsGet('kvt_albums') || '[]'); } catch (e) {}
   const now = [];
   for (const [fname, g] of groups) { if (await writeAlbum(root, g.list, true, `${g.cty} · ${g.lname}`, fname)) now.push(fname); }
+  const favs = shots.filter(sh => sh.fav && !isVid(sh));   // ⭐ 모든 나라·레이어의 즐겨찾기를 한 앨범에
+  if (favs.length && await writeAlbum(root, favs, true, '⭐ 즐겨찾기 (모든 나라·레이어)', FAV_ALBUM)) now.push(FAV_ALBUM);
   for (const old of made) if (!now.includes(old)) { try { await root.removeEntry(old); } catch (e) {} }   // 사진이 없어진 앨범(이 앱이 만든 것만) 지우기
   lsSet('kvt_albums', JSON.stringify(now));
 }
@@ -2324,13 +2358,13 @@ async function writeAlbum(dir, src0, isRoot, title, fname) {
   if (!list.length) return false;
   const srcOf = sh => (isRoot && sh.dir ? encodeURIComponent(sh.dir) + '/' : '') + encodeURIComponent(sh.file);
   const cards = list.map((sh, i) => `
-  <figure data-i="${i}" data-memo="${esc(sh.memo || '')}" data-lat="${(+sh.lat).toFixed(6)}" data-lng="${(+sh.lng).toFixed(6)}">
+  <figure data-i="${i}" data-memo="${esc(sh.memo || '')}" data-lat="${(+sh.lat).toFixed(6)}" data-lng="${(+sh.lng).toFixed(6)}" data-fav="${sh.fav ? 1 : 0}">
     ${sh.phone ? `<a class="nophoto" href="${esc(gmapsPanoUrl(sh))}" target="_blank">📱 폰에서 기록한 장소<br><small>사진은 폰 갤러리에 있습니다</small></a>` : `<a href="${esc(gmapsPanoUrl(sh))}" target="_blank" title="카카오맵 로드뷰에서 이 장면 열기"><img src="${esc(srcOf(sh))}" loading="lazy" alt="${esc(sh.file)}"></a>`}
-    <figcaption>${sh.memo ? '📝 <b>' + esc(sh.memo) + '</b><br>' : ''}<b>${esc(sh.addr || sh.when)}</b>${sh.addr ? ' · ' + esc(sh.when) : ''}<br>
+    <figcaption>${sh.fav ? '<span style="color:#f59f00;font-size:16px" title="즐겨찾기">⭐</span> ' : ''}${sh.memo ? '📝 <b>' + esc(sh.memo) + '</b><br>' : (sh.fav ? '<br>' : '')}<b>${esc(sh.addr || sh.when)}</b>${sh.addr ? ' · ' + esc(sh.when) : ''}<br>
       📍 ${sh.lat.toFixed(6)}, ${sh.lng.toFixed(6)}<br>
       <a href="${esc(gmapsPanoUrl(sh))}" target="_blank">카카오맵에서 열기 ↗</a> ·
       <a href="${esc(myViewerUrl(sh, isRoot ? 1 : 2))}">카카오뷰서광풍앱에서 열기</a> · <a href="${esc(webViewerUrl(sh))}">🌐 인터넷 앱</a><br>
-      <a href="${esc(editUrl(sh, isRoot ? 1 : 2))}" title="앱이 열리면서 메모를 묻고, 앨범의 메모 글을 고칩니다">✏️ 메모 고치기</a> · <a href="${esc(editUrl(sh, isRoot ? 1 : 2, 'del'))}" style="color:#c92a2a" title="앱이 열리면서 묻고, 기록·사진 파일·앨범에서 모두 지웁니다">🗑 지우기</a> · <a href="#" class="near" title="이 사진에서 가까운 순서로 다시 늘어놓기">📍 여기서 가까운 순</a><span class="dist"></span></figcaption>
+      <a href="${esc(editUrl(sh, isRoot ? 1 : 2))}" title="앱이 열리면서 메모를 묻고, 앨범의 메모 글을 고칩니다">✏️ 메모 고치기</a> · <a href="${esc(editUrl(sh, isRoot ? 1 : 2, 'del'))}" style="color:#c92a2a" title="앱이 열리면서 묻고, 기록·사진 파일·앨범에서 모두 지웁니다">🗑 지우기</a> · <a href="${esc(editUrl(sh, isRoot ? 1 : 2, 'fav'))}" style="color:#e67700" title="앱이 열리면서 즐겨찾기를 켜거나 끕니다">${sh.fav ? '⭐ 즐겨찾기 해제' : '☆ 즐겨찾기'}</a> · <a href="#" class="near" title="이 사진에서 가까운 순서로 다시 늘어놓기">📍 여기서 가까운 순</a><span class="dist"></span></figcaption>
   </figure>`).join('');
   const html = `<!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><title>${esc(title ? title + ' 앨범' : '캡처 앨범')}</title>
@@ -2349,7 +2383,7 @@ async function writeAlbum(dir, src0, isRoot, title, fname) {
 </style></head><body>
 <h1>📷 로드뷰 캡처 앨범${title ? ' · ' + esc(title) : ''}</h1>
 <p class="sub">사진을 누르면 카카오맵에서 그 장소·그 방향의 로드뷰가 열립니다. 모두 ${list.length}장 · 이 페이지는 캡처할 때마다 자동으로 새로 만들어집니다.</p>
-<div class="sort">정렬: <button data-s="memo">🔤 메모 가나다순</button><button data-s="new">🕒 최신순</button><button data-s="old">🕒 오래된순</button><button data-s="near" hidden>📍 가까운 순</button><span class="hint">· 사진 아래 「📍 여기서 가까운 순」을 누르면 그 사진에서 가까운 순서로 늘어놓습니다</span></div>
+<div class="sort">정렬: <button data-s="memo">🔤 메모 가나다순</button><button data-s="new">🕒 최신순</button><button data-s="old">🕒 오래된순</button><button data-s="near" hidden>📍 가까운 순</button> <button data-f="fav" title="즐겨찾기한 사진만 보기">⭐ 즐겨찾기만</button><span class="hint">· 사진 아래 「📍 여기서 가까운 순」을 누르면 그 사진에서 가까운 순서로 늘어놓습니다</span></div>
 <div class="grid">${cards}
 </div>
 <scr${''}ipt>
@@ -2365,16 +2399,20 @@ async function writeAlbum(dir, src0, isRoot, title, fname) {
       a.forEach(function (f) { var d = km(f); f.querySelector('.dist').textContent = f === ctr.f ? '📍 기준 사진' : '↔ ' + (d < 1 ? Math.round(d * 1000) + 'm' : d.toFixed(d < 10 ? 1 : 0) + 'km'); });
       ctr.f.classList.add('center'); nb.hidden = false;
       a.forEach(function (f) { g.appendChild(f); });
-      [].forEach.call(bs, function (b) { b.classList.toggle('on', b.dataset.s === m); });
+      [].forEach.call(bs, function (b) { if (b.dataset.s) b.classList.toggle('on', b.dataset.s === m); });
       return;
     }
     if (m === 'memo') a.sort(function (x, y) { var p = x.dataset.memo, q = y.dataset.memo; if (!p !== !q) return p ? -1 : 1; return p.localeCompare(q, 'ko', { numeric: true }) || (x.dataset.i - y.dataset.i); });
     else if (m === 'old') a.reverse();
     a.forEach(function (f) { g.appendChild(f); });
-    [].forEach.call(bs, function (b) { b.classList.toggle('on', b.dataset.s === m); });
+    [].forEach.call(bs, function (b) { if (b.dataset.s) b.classList.toggle('on', b.dataset.s === m); });
     try { localStorage.setItem('albumSort', m); } catch (e) {}
   }
-  [].forEach.call(bs, function (b) { b.onclick = function () { run(b.dataset.s); }; });
+  [].forEach.call(bs, function (b) { if (b.dataset.s) b.onclick = function () { run(b.dataset.s); }; });
+  var fb = document.querySelector('[data-f=fav]'), favOnly = false;
+  function favShow() { fb.classList.toggle('on', favOnly); figs.forEach(function (f) { f.style.display = favOnly && f.dataset.fav !== '1' ? 'none' : ''; }); try { localStorage.setItem('albumFav', favOnly ? '1' : ''); } catch (e) {} }
+  fb.onclick = function () { favOnly = !favOnly; favShow(); };
+  try { favOnly = localStorage.getItem('albumFav') === '1'; } catch (e) {} favShow();
   figs.forEach(function (f) { f.querySelector('.near').onclick = function (e) { e.preventDefault(); ctr = { lat: +f.dataset.lat, lng: +f.dataset.lng, f: f }; run('near'); window.scrollTo({ top: 0, behavior: 'smooth' }); }; });
   var m = 'memo'; try { m = localStorage.getItem('albumSort') || 'memo'; } catch (e) {}
   run(m);
@@ -3706,13 +3744,13 @@ async function syncPhotosDown() {   // GitHub → PC 캡처 폴더 (맞추기 �
 }
 // 예전에 만든 앨범·사진 페이지의 '카카오뷰서광풍앱에서 열기' 주소 고치기 (한 번)
 async function fixAlbumLinksOnce() {
-  if (FLOAT || !FS_OK || lsGet('kvt_albumV') === '8') return;
+  if (FLOAT || !FS_OK || lsGet('kvt_albumV') === '9') return;
   const dir = await readyDir(); if (!dir) return;
   try {
     const root = await capRoot(dir);
     await healShotDirs(root);
     for (const sh of shots) if (sh.page && sh.dir && isOwnShot(sh)) { try { await writePhotoPage(await root.getDirectoryHandle(sh.dir), sh.page, sh); } catch (e) {} }
-    await writeAlbums(root); lsSet('kvt_albumV', '8');
+    await writeAlbums(root); lsSet('kvt_albumV', '9');
   } catch (e) { console.warn(e); }
 }
 function syncInit() {
@@ -4969,6 +5007,7 @@ function renderShotList() {
       sh.layer = to.id; await saveShots(); renderShotList(); if (from) markLayer(from.id); markLayer(to.id); toast(`🗂 캡처를 '${to.name}' 레이어로 옮겼습니다`);
     };
     b.appendChild(mv);
+    mk(sh.fav ? '⭐ 즐겨찾기 해제' : '☆ 즐겨찾기', () => toggleFav(sh));
     mk('✏️ 메모 고치기', async () => {
       const v = await memoBox(sh);
       if (v === null) return;
