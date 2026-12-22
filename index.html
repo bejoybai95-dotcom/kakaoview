@@ -1125,7 +1125,7 @@ window.initApp = async function () {
   $('oCover').onchange = () => coverage.setMap($('oCover').checked ? map : null);
   $('oFollow').onchange = () => { if ($('oFollow').checked && pano.getPosition()) map.panTo(pano.getPosition()); };
   if (window.__appInitHook) window.__appInitHook();   // 카카오 앱이 덧붙이는 준비
-  if (!FLOAT && new URLSearchParams(BOOT_Q).get('memo') === 'edit') setTimeout(async () => {   // 앨범의 ✏️ 메모 고치기
+  if (!FLOAT && /^(edit|del)$/.test(new URLSearchParams(BOOT_Q).get('memo') || '')) setTimeout(async () => {   // 앨범의 ✏️ 메모 고치기
     const qq = new URLSearchParams(BOOT_Q), la = +qq.get('lat'), lo = +qq.get('lng');
     // 기록이 늦게 불러와질 수 있으니 최대 20초까지 기다리며 찾기 (좌표가 가장 가까운 사진, 약 3m 안)
     const dm = x => Math.hypot((+x.lat - la) * 111320, (+x.lng - lo) * 111320 * Math.cos(la * Math.PI / 180));
@@ -1136,13 +1136,14 @@ window.initApp = async function () {
       if (!sh) { toast(`✏️ 메모 고칠 사진 찾는 중… (기록 ${n}개 · 가장 가까운 ${isFinite(best) ? Math.round(best) + 'm' : '없음'})`); if (n && t >= 6) break; await new Promise(r => setTimeout(r, 500)); }
     }
     if (!sh) { console.warn('memo edit: no shot', la, lo, n, best); await memoBox(null, `이 사진의 기록이 지금 열린 앱에는 없습니다.\n(여기 있는 기록 ${n}개 · 가장 가까운 기록 ${isFinite(best) ? Math.round(best) + 'm' : '없음'})\n\n사진을 찍은 앱(기록이 들어 있는 브라우저, 예: 크롬의 인터넷 앱)에서 앨범을 열고 ✏️ 메모 고치기를 눌러 주세요.\n그 앱의 📋 캡처·기록 목록에서 고쳐도 됩니다.`); return; }
+    if (qq.get('memo') === 'del') { await deleteShotFull(sh); return; }
     const v = await memoBox(sh);
     if (v !== null) await changeShotMemo(sh, v);
   }, 1500);
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-22t';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
+const APP_VER = '2026-12-22u';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
 const fsend = m => { try { if (FCH) FCH.postMessage(m); } catch (e) {} };
@@ -2027,6 +2028,50 @@ function memoBox(sh, msg) {
     box.onkeydown = e => { e.stopPropagation(); if (e.key === 'Enter') end(inp ? inp.value : null); if (e.key === 'Escape') end(null); };
   });
 }
+// 확인 상자 (confirm 대신: 화면을 멈추지 않음)
+function askBox(html, okLabel, danger) {
+  return new Promise(done => {
+    const bg = document.createElement('div');
+    bg.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.35);display:flex;align-items:flex-start;justify-content:center;padding-top:12vh';
+    bg.innerHTML = `<div style="background:#fff;color:#222;border-radius:12px;padding:16px 18px;width:min(460px,92vw);box-shadow:0 8px 30px rgba(0,0,0,.35);font:14px/1.6 'Malgun Gothic',sans-serif">${html}
+      <div style="text-align:right;margin-top:14px"><button data-no style="padding:6px 14px;margin-right:6px">취소</button><button data-ok style="padding:6px 18px;background:${danger ? '#c92a2a' : '#1a73e8'};color:#fff;border:0;border-radius:6px">${okLabel}</button></div></div>`;
+    document.body.appendChild(bg);
+    const end = v => { bg.remove(); document.removeEventListener('keydown', kd, true); done(v); };
+    const kd = e => { if (e.key === 'Escape') { e.stopPropagation(); end(false); } };
+    document.addEventListener('keydown', kd, true);
+    bg.querySelector('[data-ok]').onclick = () => end(true);
+    bg.querySelector('[data-no]').onclick = () => end(false);
+    bg.onclick = e => { if (e.target === bg) end(false); };
+    setTimeout(() => bg.querySelector('[data-no]').focus(), 50);
+  });
+}
+// 🗑 캡처 완전히 지우기: 기록(지도·목록·동기화) + 사진 파일(png)·사진 페이지(html) + 앨범
+async function deleteShotFull(sh) {
+  const own = isOwnShot(sh), hasFile = FS_OK && own && !sh.phone && sh.file;
+  const ok = await askBox(`<b>🗑 이 캡처를 지울까요?</b><div style="margin:6px 0;color:#444">${esc(sh.memo ? '📝 ' + sh.memo : '(메모 없음)')}<br><small>${esc(sh.addr || '')} · ${esc(sh.when || '')}</small></div>
+    <div style="font-size:13px">지워지는 것: 지도·목록의 기록${hasFile ? ', 사진 파일과 사진 페이지' : ''}, 앨범의 이 사진${ghTok() ? ', 다른 기기(동기화)' : ''}<br><b style="color:#c92a2a">되돌릴 수 없습니다.</b>${hasFile ? '' : '<br><small>(이 기기에 사진 파일이 없어 기록만 지웁니다)</small>'}</div>`, '지우기', true);
+  if (!ok) return false;
+  let note = '';
+  let dir = FS_OK ? await readyDir() : null;
+  if (!dir && hasFile) dir = await askConnect();
+  if (dir && hasFile) {
+    try {
+      const root = await capRoot(dir); await healShotDirs(root);
+      const sub = sh.dir ? await root.getDirectoryHandle(sh.dir) : root;
+      let n = 0;
+      for (const nm of [sh.file, sh.page]) if (nm) { try { await sub.removeEntry(nm); n++; } catch (e) {} }
+      note = n ? ' · 사진 파일도 지웠습니다' : ' · 사진 파일은 이미 없었습니다';
+    } catch (e) { console.warn(e); note = ' · ⚠ 사진 파일은 못 지웠습니다'; }
+  } else if (hasFile) note = ' · 폴더가 연결되지 않아 사진 파일은 남아 있습니다';
+  if (sh.photo && own) { try { const dl = JSON.parse(lsGet('kvt_photoDel') || '[]'); dl.push(sh.photo); lsSet('kvt_photoDel', JSON.stringify(dl)); } catch (e) {} }
+  const L = shotLayer(sh) || layers[0];
+  const k = shots.indexOf(sh); if (k >= 0) shots.splice(k, 1);
+  await saveShots(); if (L) markLayer(L.id);
+  if (dir) { try { await writeAlbums(await capRoot(dir)); } catch (e) { console.error(e); } }
+  if ($('slItems')) renderShotList();
+  toast('🗑 캡처를 지웠습니다' + note + (dir ? ' · 열어 둔 앨범은 F5' : ''));
+  return true;
+}
 // ✏️ 메모 고치기: 기록 + 사진 아래 띠 + 파일 이름(＜메모＞) + 같은 이름 html + 앨범까지 함께
 const shotStem = (sh, memo) => (sh.addr ? sh.addr + ' ' : '') + `[${(+sh.lat).toFixed(6)}, ${(+sh.lng).toFixed(6)}]` + (memo ? ` ＜${memo}＞` : '');
 async function changeShotMemo(sh, v) {   // 메모 글만 바꿈 (사진 파일·파일 이름은 그대로)
@@ -2217,7 +2262,7 @@ $('countryIn').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key
 const gmapsPanoUrl = sh => `https://map.kakao.com/link/roadview/${sh.lat.toFixed(6)},${sh.lng.toFixed(6)}`;
 const myViewerQ = sh => `?lat=${sh.lat.toFixed(6)}&lng=${sh.lng.toFixed(6)}&h=${Math.round(sh.heading || 0)}&p=${Math.round(sh.pitch || 0)}` + (sh.pano ? `&pano=${encodeURIComponent(sh.pano)}` : '');
 // up = 앨범이 앱 파일에서 몇 폴더 아래에 있나 (캡처화면 = 1, 캡처화면\레이어 = 2)
-const editUrl = (sh, up = 2) => (location.protocol === 'file:' ? myViewerUrl(sh, up) : webViewerUrl(sh)) + '&memo=edit';   // ✏️ 메모 고치기: 이 앨범을 만든 앱(기록을 가진 앱)으로
+const editUrl = (sh, up = 2, act = 'edit') => (location.protocol === 'file:' ? myViewerUrl(sh, up) : webViewerUrl(sh)) + '&memo=' + act;   // ✏️ 메모 고치기: 이 앨범을 만든 앱(기록을 가진 앱)으로
 const myViewerUrl = (sh, up = 2) => webViewerUrl(sh);
 const webViewerUrl = sh => 'https://bejoybai95-dotcom.github.io/kakaoview/' + myViewerQ(sh);
 const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2230,7 +2275,7 @@ async function writePhotoPage(dir, name, sh) {
 img{max-width:100%;max-height:86vh;display:block;margin:0 auto;cursor:pointer} p{margin:10px} a{color:#8ab4f8}</style></head><body>
 <a href="${esc(g)}" title="카카오맵 로드뷰에서 이 장면 열기"><img src="${esc(encodeURIComponent(sh.file))}" alt="${esc(sh.file)}"></a>
 <p>${sh.memo ? '📝 <b>' + esc(sh.memo) + '</b> · ' : ''}<b>${esc(sh.addr || '')}</b> 📍 ${sh.lat.toFixed(6)}, ${sh.lng.toFixed(6)} · ${esc(sh.when)}<br>
-사진을 누르면 카카오맵에서 이 장면이 열립니다 · <a href="${esc(g)}">카카오맵에서 열기 ↗</a> · <a href="${esc(myViewerUrl(sh, 2))}">카카오뷰서광풍앱에서 열기</a> · <a href="${esc(webViewerUrl(sh))}">🌐 인터넷 앱에서 열기</a> · <a href="${esc(editUrl(sh, 2))}">✏️ 메모 고치기</a></p>
+사진을 누르면 카카오맵에서 이 장면이 열립니다 · <a href="${esc(g)}">카카오맵에서 열기 ↗</a> · <a href="${esc(myViewerUrl(sh, 2))}">카카오뷰서광풍앱에서 열기</a> · <a href="${esc(webViewerUrl(sh))}">🌐 인터넷 앱에서 열기</a> · <a href="${esc(editUrl(sh, 2))}">✏️ 메모 고치기</a> · <a href="${esc(editUrl(sh, 2, 'del'))}" style="color:#c92a2a">🗑 지우기</a></p>
 </body></html>`;
   const fh = await dir.getFileHandle(name, { create: true });
   const w = await fh.createWritable(); await w.write(html); await w.close();
@@ -2285,7 +2330,7 @@ async function writeAlbum(dir, src0, isRoot, title, fname) {
       📍 ${sh.lat.toFixed(6)}, ${sh.lng.toFixed(6)}<br>
       <a href="${esc(gmapsPanoUrl(sh))}" target="_blank">카카오맵에서 열기 ↗</a> ·
       <a href="${esc(myViewerUrl(sh, isRoot ? 1 : 2))}">카카오뷰서광풍앱에서 열기</a> · <a href="${esc(webViewerUrl(sh))}">🌐 인터넷 앱</a><br>
-      <a href="${esc(editUrl(sh, isRoot ? 1 : 2))}" title="앱이 열리면서 메모를 묻고, 앨범의 메모 글을 고칩니다">✏️ 메모 고치기</a> · <a href="#" class="near" title="이 사진에서 가까운 순서로 다시 늘어놓기">📍 여기서 가까운 순</a><span class="dist"></span></figcaption>
+      <a href="${esc(editUrl(sh, isRoot ? 1 : 2))}" title="앱이 열리면서 메모를 묻고, 앨범의 메모 글을 고칩니다">✏️ 메모 고치기</a> · <a href="${esc(editUrl(sh, isRoot ? 1 : 2, 'del'))}" style="color:#c92a2a" title="앱이 열리면서 묻고, 기록·사진 파일·앨범에서 모두 지웁니다">🗑 지우기</a> · <a href="#" class="near" title="이 사진에서 가까운 순서로 다시 늘어놓기">📍 여기서 가까운 순</a><span class="dist"></span></figcaption>
   </figure>`).join('');
   const html = `<!DOCTYPE html>
 <html lang="ko"><head><meta charset="utf-8"><title>${esc(title ? title + ' 앨범' : '캡처 앨범')}</title>
@@ -3661,13 +3706,13 @@ async function syncPhotosDown() {   // GitHub → PC 캡처 폴더 (맞추기 �
 }
 // 예전에 만든 앨범·사진 페이지의 '카카오뷰서광풍앱에서 열기' 주소 고치기 (한 번)
 async function fixAlbumLinksOnce() {
-  if (FLOAT || !FS_OK || lsGet('kvt_albumV') === '7') return;
+  if (FLOAT || !FS_OK || lsGet('kvt_albumV') === '8') return;
   const dir = await readyDir(); if (!dir) return;
   try {
     const root = await capRoot(dir);
     await healShotDirs(root);
     for (const sh of shots) if (sh.page && sh.dir && isOwnShot(sh)) { try { await writePhotoPage(await root.getDirectoryHandle(sh.dir), sh.page, sh); } catch (e) {} }
-    await writeAlbums(root); lsSet('kvt_albumV', '7');
+    await writeAlbums(root); lsSet('kvt_albumV', '8');
   } catch (e) { console.warn(e); }
 }
 function syncInit() {
@@ -4930,11 +4975,7 @@ function renderShotList() {
       await changeShotMemo(sh, v);
     });
     if (sh.phone && isOwnShot(sh)) mk(sh.photo ? '🖼 사진 바꾸기' : '🖼 사진 넣기', () => pickPhotoFor(sh));
-    mk('🗑 지우기', async () => {
-      if (!confirm(`이 기록을 목록과 지도에서 지울까요?\n${sh.memo || sh.when}\n(사진 파일은 지워지지 않습니다)`)) return;
-      if (sh.photo && isOwnShot(sh)) { const dl = JSON.parse(lsGet('kvt_photoDel') || '[]'); dl.push(sh.photo); lsSet('kvt_photoDel', JSON.stringify(dl)); }
-      shots.splice(i, 1); await saveShots(); renderShotList(); toast('기록을 지웠습니다');
-    }, 'del');
+    mk('🗑 지우기', () => deleteShotFull(sh), 'del');
     d.appendChild(b); box.appendChild(d);
   }
 }
