@@ -1150,7 +1150,7 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-22z';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
+const APP_VER = '2026-12-23a';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
 const fsend = m => { try { if (FCH) FCH.postMessage(m); } catch (e) {} };
@@ -2334,6 +2334,7 @@ async function healShotDirs(root) {
   if (fixed) await DB.setSetting('shots', shots).catch(() => {});
   return fixed;
 }
+const ALL_ALBUM = '전체_앨범.html';
 async function writeAlbums(root) {
   await healShotDirs(root);
   const groups = new Map();
@@ -2347,6 +2348,8 @@ async function writeAlbums(root) {
   let made = []; try { made = JSON.parse(lsGet('kvt_albums') || '[]'); } catch (e) {}
   const now = [];
   for (const [fname, g] of groups) { if (await writeAlbum(root, g.list, true, `${g.cty} · ${g.lname}`, fname)) now.push(fname); }
+  // 전체 앨범: 모든 나라·레이어를 한 앨범에 (주제·반경 거르기·공유 파일을 나라 경계 없이)
+  if (groups.size > 1 && await writeAlbum(root, shots.filter(sh => !isVid(sh)), true, '전체 (모든 나라·레이어)', ALL_ALBUM)) now.push(ALL_ALBUM);
   for (const old of made) if (!now.includes(old)) { try { await root.removeEntry(old); } catch (e) {} }   // 사진이 없어진 앨범(이 앱이 만든 것만) 지우기
   lsSet('kvt_albums', JSON.stringify(now));
 }
@@ -2543,7 +2546,7 @@ function albumClient() {
   shareB.onclick = async function () {
     var vf = figs.filter(function (f) { return f.style.display !== 'none'; });
     if (!vf.length) { alert('보이는 사진이 없습니다.'); return; }
-    var t = (favOnly ? cur : (document.title.replace(/ 앨범$/, '').replace(/^.*?·\s*/, '') || '사진')) + (radOn && ctr ? ' - ' + ctr.name + ' 반경 ' + radKm() + 'km' : '');
+    var t = (favOnly ? cur : (document.body.dataset.name || '사진')) + (radOn && ctr ? ' - ' + ctr.name + ' 반경 ' + radKm() + 'km' : '');
     t = t.replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
     var root; try { root = await capRoot(); } catch (e) { if (e.name !== 'AbortError') alert('폴더를 열지 못했습니다: ' + e.message); return; }
     if (!root) return;
@@ -2615,7 +2618,7 @@ async function writeAlbum(dir, src0, isRoot, title, fname) {
  .selbar.show{display:flex} .selbar button{border:0;border-radius:6px;padding:5px 12px;font:13px "Malgun Gothic",sans-serif;cursor:pointer;background:#fff;color:#1d2433}
  .selbar .r{background:#e03131;color:#fff} .selbar .d{background:#c92a2a;color:#fff}
  .dist{display:block;color:#e8590c;font-weight:bold;margin-top:2px} figure.center{outline:3px solid #e8590c}
-</style></head><body>
+</style></head><body data-name="${esc(title || '')}">
 <h1>📷 로드뷰 캡처 앨범${title ? ' · ' + esc(title) : ''}</h1>
 <p class="sub">사진을 누르면 카카오맵에서 그 장소·그 방향의 로드뷰가 열립니다. 모두 ${list.length}장 · 사진 왼쪽 위 칸을 체크하면 여러 장을 한꺼번에 지우거나 즐겨찾기할 수 있습니다.</p>
 <div class="sort">정렬: <button data-s="memo">🔤 메모 가나다순</button><button data-s="new">🕒 최신순</button><button data-s="old">🕒 오래된순</button><button data-s="near" hidden>📍 가까운 순</button><span class="rad" hidden>· 반경 <input type="number" min="0.1" step="1" value="30" title="기준 사진에서 이 거리 안의 사진만 보기"> km <button class="on1" title="반경 거르기 켜기/끄기">반경 안만 보기</button> <b class="cnt"></b></span> <span class="hint">· 「📍 여기서 가까운 순」을 누르면 그 사진에서 가까운 순서로 늘어놓습니다</span></div>
@@ -3952,13 +3955,13 @@ async function syncPhotosDown() {   // GitHub → PC 캡처 폴더 (맞추기 �
 }
 // 예전에 만든 앨범·사진 페이지의 '카카오뷰서광풍앱에서 열기' 주소 고치기 (한 번)
 async function fixAlbumLinksOnce() {
-  if (FLOAT || !FS_OK || lsGet('kvt_albumV') === '13') return;
+  if (FLOAT || !FS_OK || lsGet('kvt_albumV') === '14') return;
   const dir = await readyDir(); if (!dir) return;
   try {
     const root = await capRoot(dir);
     await healShotDirs(root);
     for (const sh of shots) if (sh.page && sh.dir && isOwnShot(sh)) { try { await writePhotoPage(await root.getDirectoryHandle(sh.dir), sh.page, sh); } catch (e) {} }
-    await writeAlbums(root); lsSet('kvt_albumV', '13');
+    await writeAlbums(root); lsSet('kvt_albumV', '14');
   } catch (e) { console.warn(e); }
 }
 function syncInit() {
