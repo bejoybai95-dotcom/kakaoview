@@ -1161,7 +1161,7 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-23n';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
+const APP_VER = '2026-12-23o';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
 const fsend = m => { try { if (FCH) FCH.postMessage(m); } catch (e) {} };
@@ -1863,19 +1863,39 @@ $('bPanoSeg').onclick = recNewSeg; $('bPanoRUndo').onclick = recUndo;
 // ✂ 튀는 선 정리: 지금까지의 기록에서 한 번에 JUMP(m)보다 멀리 건너뛴 곳을 찾아 선을 끊음 (점은 그대로)
 async function fixJumps() {
   if (FLOAT) { toast('본 창에서 해 주세요'); return; }
-  // 먼저 어디를 끊을지만 계산 (기록은 아직 안 바꿈)
-  const plan = [], last = new Map(), skip = new Set(); let segNo = meta.seg;
-  const curNew = new Map();
+  // ① 다듬지 않은 기록선(원래 점): 한 번에 JUMP(m) 넘게 건너뛴 곳에서 새 토막
+  const plan = [], last = new Map(); let segNo = meta.seg; const curNew = new Map();
   pts.forEach((p, i) => {
     const old = p[3], m = segMeta[old];
-    if (m && (m.pts || m.del)) { if (m.pts) skip.add(old); return; }   // 손으로 고친 선·지운 선은 그대로
+    if (m && (m.pts || m.del)) return;
     const prev = last.get(old); last.set(old, p);
     if (prev && dist(prev[0], prev[1], p[0], p[1]) > JUMP) curNew.set(old, ++segNo);
     if (curNew.has(old)) plan.push([i, curNew.get(old), old]);
   });
-  const cuts = segNo - meta.seg;
-  if (!cuts) { toast(`✂ 튀는 선이 없습니다 (한 번에 ${JUMP}m 넘게 건너뛴 곳 없음)${skip.size ? ` · 손으로 고친 선 ${skip.size}개는 건드리지 않았습니다` : ''}`); return; }
-  const ok = await askBox(`<b>✂ 튀는 선 ${cuts}곳을 끊을까요?</b><div style="font-size:13px;margin-top:6px">기록에서 한 번에 ${JUMP}m 넘게 건너뛰어 직선으로 이어진 곳입니다. 점은 그대로 두고 그 자리에서 선만 나눕니다.${skip.size ? `<br><small>손으로 고친 선 ${skip.size}개는 건드리지 않습니다</small>` : ''}</div>`, '끊기');
+  const nRaw = segNo - meta.seg;
+  // ② 🔧 고치기로 다듬어진 기록선(segMeta.pts): 원래 점에서 튄 곳을 찾아, 다듬은 선의 같은 자리에서 자름
+  const cutPlan = [];   // [{ kind:'seg', seg, cuts:[k...] } | { kind:'route', id, cuts:[k...] }]
+  for (const [seg, raw] of segPts) {
+    const m = segMeta[seg]; if (!m || !m.pts || m.del || m.pts.length < 2) continue;
+    const mp = m.pts, cuts = new Set();
+    for (let q = 1; q < raw.length; q++) {
+      const a = raw[q - 1], b = raw[q]; if (dist(a[0], a[1], b[0], b[1]) <= JUMP) continue;
+      let bk = -1, bs = Infinity;
+      for (let k = 0; k < mp.length - 1; k++) { const sc = dist(mp[k][0], mp[k][1], a[0], a[1]) + dist(mp[k + 1][0], mp[k + 1][1], b[0], b[1]); if (sc < bs) { bs = sc; bk = k; } }
+      if (bk >= 0 && bs < 40 && dist(mp[bk][0], mp[bk][1], mp[bk + 1][0], mp[bk + 1][1]) > JUMP) cuts.add(bk);
+    }
+    if (cuts.size) cutPlan.push({ kind: 'seg', seg, cuts: [...cuts].sort((x, y) => x - y) });
+  }
+  // ③ 다른 기기에서 온 기록선·자른 기록선(코스 kind 'rec', 원래 점 없음): 300m 넘게 곧게 건너뛴 곳만 (다듬은 긴 직선 길은 보통 이보다 짧음)
+  const BIG = 300;
+  routes.forEach(r => {
+    if (r.kind !== 'rec' || !r.pts || r.pts.length < 2) return;
+    const cuts = []; for (let k = 0; k < r.pts.length - 1; k++) if (dist(r.pts[k][0], r.pts[k][1], r.pts[k + 1][0], r.pts[k + 1][1]) > BIG) cuts.push(k);
+    if (cuts.length) cutPlan.push({ kind: 'route', id: r.id, cuts });
+  });
+  const nCut = cutPlan.reduce((a, c) => a + c.cuts.length, 0), total = nRaw + nCut;
+  if (!total) { toast(`✂ 튀는 선이 없습니다 · 남아 있는 긴 직선은 ✏️ 그리기로 그린 선일 수 있습니다 (그 선을 눌러 🔧 고치기로 점 지우기)`); return; }
+  const ok = await askBox(`<b>✂ 튀는 선 ${total}곳을 끊을까요?</b><div style="font-size:13px;margin-top:6px">기록 중에 순간이동하거나 멀리 건너뛰어 직선으로 이어진 곳입니다. 점은 그대로 두고 그 자리에서 선만 나눕니다.<br><small>기록선 ${nRaw}곳 · 🔧 다듬은 기록선 ${cutPlan.filter(c => c.kind === 'seg').reduce((a, c) => a + c.cuts.length, 0)}곳 · 다른 기기에서 온 기록선 ${cutPlan.filter(c => c.kind === 'route').reduce((a, c) => a + c.cuts.length, 0)}곳 · ✏️ 그리기로 그린 선은 건드리지 않습니다</small></div>`, '끊기');
   if (!ok) return;
   const lids = new Set();
   for (const [i, ns, old] of plan) {
@@ -1885,12 +1905,30 @@ async function fixJumps() {
     pts[i][3] = ns;
   }
   meta.seg = segNo;
-  const out = { meta }; meta.chunks = Math.ceil(pts.length / CHUNK);
-  for (let k = 0; k < meta.chunks; k++) out['c' + k] = pts.slice(k * CHUNK, (k + 1) * CHUNK);
-  chunk = meta.chunks ? pts.slice((meta.chunks - 1) * CHUNK) : [];
-  await DB.setMany(out); await DB.setSetting('segMeta', segMeta).catch(() => {});
-  forceSeg = true; buildSegPts(); drawAllTrails(); updateStats(); lids.forEach(id => markLayer(id)); fsend({ t: 'set', k: 'segMeta' }); renderRoutes();
-  toast(`✂ 튀는 선 ${cuts}곳을 끊었습니다`);
+  const pieces = (a, cuts) => { const out = []; let st = 0; cuts.forEach(k => { out.push(a.slice(st, k + 1)); st = k + 1; }); out.push(a.slice(st)); return out.filter(x => x.length >= 2); };
+  let rn = 0;
+  for (const c of cutPlan) {
+    if (c.kind === 'seg') {
+      const m = segMeta[c.seg], ps = pieces(m.pts, c.cuts); if (!ps.length) continue;
+      m.pts = ps[0]; lids.add(m.layer);
+      ps.slice(1).forEach((pp, n) => routes.push({ id: 'r' + Date.now().toString(36) + (rn++), name: uniqueName((m.name || '기록') + ` (${n + 2})`, m.layer, null), pts: pp, layer: m.layer, country: countryAt(pp[0][0], pp[0][1]) || null, updated: Date.now(), kind: 'rec' }));
+    } else {
+      const r = routes.find(x => x.id === c.id); if (!r) continue;
+      const ps = pieces(r.pts, c.cuts); if (!ps.length) continue;
+      r.pts = ps[0]; r.updated = Date.now(); lids.add(r.layer);
+      ps.slice(1).forEach((pp, n) => routes.push({ id: 'r' + Date.now().toString(36) + (rn++), name: uniqueName((r.name || '기록') + ` (${n + 2})`, r.layer, null), pts: pp, layer: r.layer, country: countryAt(pp[0][0], pp[0][1]) || null, updated: Date.now(), kind: 'rec' }));
+    }
+  }
+  if (nRaw) {
+    const out = { meta }; meta.chunks = Math.ceil(pts.length / CHUNK);
+    for (let k = 0; k < meta.chunks; k++) out['c' + k] = pts.slice(k * CHUNK, (k + 1) * CHUNK);
+    chunk = meta.chunks ? pts.slice((meta.chunks - 1) * CHUNK) : [];
+    await DB.setMany(out);
+  }
+  await DB.setSetting('segMeta', segMeta).catch(() => {});
+  forceSeg = true; buildSegPts(); drawAllTrails(); updateStats(); lids.forEach(id => markLayer(id)); fsend({ t: 'set', k: 'segMeta' });
+  await saveRoutes();
+  toast(`✂ 튀는 선 ${total}곳을 끊었습니다`);
 }
 // ---------- 지도에 지나온 길 ----------
 const lineStyle = { strokeColor: '#e8352f', strokeOpacity: 0.9, strokeWeight: 5, clickable: false, zIndex: 10 };
