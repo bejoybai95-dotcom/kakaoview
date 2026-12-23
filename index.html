@@ -37,6 +37,7 @@
   #searchRes div { display: flex; align-items: center; gap: 6px; } #searchRes div span { flex: 1; } #searchRes .sw { flex: none; border: 1px solid #e03131; color: #e03131; background: #fff; border-radius: 12px; font-size: 12px; padding: 2px 8px; cursor: pointer; font-weight: bold; }
   #searchWant { border: 1px solid #e03131 !important; color: #e03131; background: #fff; font-weight: bold; white-space: nowrap; }
   #edgeWarn { margin: 6px 0; padding: 8px 10px; background: #fff4e5; border: 1px solid #f59f00; border-radius: 8px; font-size: 13px; color: #7a4100; } #edgeWarn button { margin-left: 6px; }
+  #verLine { float: right; margin: 2px 0 0 8px; font-size: 11px; color: #98a2b3; } #verLine.new { color: #fff; background: #12b886; border-radius: 8px; padding: 0 6px; }
   #quotaLine { margin: 2px 0 6px; font-size: 12px; color: #667085; } #quotaLine.hi { color: #c92a2a; font-weight: bold; }
   #cityBox label { display: flex; gap: 6px; align-items: baseline; padding: 3px 0; border-bottom: 1px solid #f0f2f5; font-size: 13px; } #cityBox label small { color: #888; }
   #splitter { position: absolute; top: 0; bottom: 0; right: calc(var(--side) - 4px); width: 9px; cursor: col-resize; z-index: 15;
@@ -361,6 +362,7 @@
       </div>
       <div class="row" id="rCtyRow"><label for="rCty" title="고른 나라 안의 선·📷만 지도에 보이고, 지도는 그 나라 전체에·로드뷰는 한가운데로 갑니다 (레이어 파일은 그대로)">🌍 국가</label> <select id="rCty"><option value="">모든 나라</option></select><span id="curLayer" title="지금 기록·그리기·캡처가 들어가는 레이어 (누르면 레이어 목록 열기·닫기)"></span></div>
       <div id="edgeWarn" hidden>⚠ 지금 <b>엣지(Edge)</b>에서 열려 있습니다. 기록·사진 정보는 브라우저마다 따로 저장돼서, 평소 쓰시는 <b>크롬</b>의 기록은 여기 없습니다. 크롬에서 여세요. <button id="edgeX">닫기</button></div>
+      <div id="verLine" title="앱 판(버전). 고칠 때마다 바뀝니다 — 새로 고친 뒤 이 글자가 바뀌었으면 새 판입니다"></div>
       <div id="quotaLine" hidden title="카카오 지도 하루 한도(Map loads per day). 이 브라우저에서 앱·영상 창을 연 횟수만 셉니다 — 다른 기기·브라우저에서 연 것은 안 셉니다"></div>
       <details class="route" id="routeBox">
         <summary>🗂 레이어</summary>
@@ -1135,6 +1137,12 @@ window.initApp = async function () {
   $('oFollow').onchange = () => { if ($('oFollow').checked && pano.getPosition()) map.panTo(pano.getPosition()); };
   if (window.__appInitHook) window.__appInitHook();   // 카카오 앱이 덧붙이는 준비
   try { paintQuota(true); } catch (e) {}
+  try {   // 🏷 판(버전) 표시 · 새 판으로 바뀌었으면 알려 줌
+    const vl = $('verLine'), seen = lsGet('kvt_seenVer');
+    vl.textContent = '버전 ' + APP_VER;
+    if (!FLOAT && seen && seen !== APP_VER) { vl.classList.add('new'); vl.textContent = '🆕 버전 ' + APP_VER; setTimeout(() => toast(`🆕 새 버전(${APP_VER})으로 바뀌었습니다`), 1200); setTimeout(() => { vl.classList.remove('new'); vl.textContent = '버전 ' + APP_VER; }, 30000); }
+    if (!FLOAT) lsSet('kvt_seenVer', APP_VER);
+  } catch (e) {}
   try { if (!FLOAT && /\bEdg\//.test(navigator.userAgent) && sessionStorage.getItem('kvt_edgeX') !== '1') $('edgeWarn').hidden = false; } catch (e) {}
   if (!FLOAT && /^(edit|del|fav)$/.test(new URLSearchParams(BOOT_Q).get('memo') || '')) setTimeout(async () => {   // 앨범의 ✏️ 메모 고치기
     const qq = new URLSearchParams(BOOT_Q), la = +qq.get('lat'), lo = +qq.get('lng');
@@ -1161,7 +1169,7 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-23o';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
+const APP_VER = '2026-12-23p';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
 const fsend = m => { try { if (FCH) FCH.postMessage(m); } catch (e) {} };
@@ -1587,7 +1595,7 @@ function paintQuota(add) {
   if (window.kakao && window.kakao.maps) return;   // 카카오 앱은 한도가 넉넉해 표시 안 함
   const n = mapLoadCount(add), L = MAP_LIMIT(), el = $('quotaLine'); if (!el) return;
   el.hidden = false; el.classList.toggle('hi', n >= L - 10);
-  el.textContent = `🗺 오늘 지도 불러오기 (이 브라우저) ${n} / ${L}회 · 한국 시간 오후 5시쯤 0으로`;
+  el.textContent = `🗺 오늘 지도 ${n} / ${L}회 (이 브라우저 · 오후 5시쯤 0으로)`;
   if (add && n >= L - 10) toast(n >= L ? `🗺 오늘 지도 한도(${L}회)를 다 썼을 수 있습니다 · 화면이 반전되면 한국 시간 오후 5시 이후에 다시 여세요` : `🗺 오늘 지도를 ${n}회 불러왔습니다 (한도 ${L}회) · F5·새 창을 아껴 주세요`);
 }
 // ---------- 🎬 도시 영상 가이드: 위키백과에서 이름난 명소 → 🎬 영상 점 ----------
