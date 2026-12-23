@@ -1187,8 +1187,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-24e';
-const APP_BUILD = '261224_0104';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-24f';
+const APP_BUILD = '261224_0109';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
@@ -1550,6 +1550,7 @@ function poiBuild(o, onClose) {
     try {
       await poiSum(o);
       el.querySelector('.pcBody').innerHTML = `${o.sum.img ? `<img src="${esc(o.sum.img)}" alt="">` : ''}${esc(o.sum.ex) || '요약이 없습니다.'}`;
+      if (o.sum.lang === 'en' && o.sum.ex) toKo(o.sum.ex.split(/(?<=[.。!?])\s/).slice(0, 2).join(' '), o).then(k => { if (k) el.querySelector('.pcBody').insertAdjacentHTML('beforeend', `<div style="margin-top:6px;color:#1a73e8">🇰🇷 ${esc(k)}</div>`); });
     } catch (e) { el.querySelector('.pcBody').textContent = '요약을 불러오지 못했습니다. 📖 위키백과를 눌러 보세요.'; }
   })();
   return el;
@@ -1581,6 +1582,18 @@ function say(text, lang, onEnd) {
     speechSynthesis.speak(u);
   } catch (e) { if (onEnd) onEnd(); }
 }
+// 영어 → 한국어 번역 (MyMemory 무료 번역, 키 없음 · 한 번 번역한 글은 기억)
+async function toKo(text, o) {
+  if (o && o.sumKo) return o.sumKo;
+  let q = text; while (new TextEncoder().encode(q).length > 480) q = q.slice(0, q.lastIndexOf(' ') > 0 ? q.lastIndexOf(' ') : q.length - 20);
+  try {
+    const r = await fetch('https://api.mymemory.translated.net/get?langpair=en|ko&q=' + encodeURIComponent(q));
+    const j = await r.json(), t = j && j.responseData && j.responseData.translatedText;
+    if (!t || /MYMEMORY WARNING|QUERY LENGTH|INVALID/i.test(t) || !/[가-힣]/.test(t)) return '';
+    const out = t.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, '&').trim();
+    if (o) o.sumKo = out; return out;
+  } catch (e) { return ''; }
+}
 function talkNear(lat, lng) {
   if (!talkOn || FLOAT) return;
   const near = [];
@@ -1598,12 +1611,15 @@ async function talkNext() {
   talkNow = true; const it = talkQ.shift();
   let text = it.text || '', lang = it.lang || 'ko';
   if (it.o) { try { const sm = await poiSum(it.o); text = (sm.ex || '').split(/(?<=[.。!?])\s/).slice(0, 2).join(' '); lang = sm.lang; } catch (e) { text = ''; } }   // 간단히: 두 문장
+  if (lang === 'en' && text) {   // 영어 요약 → 한국어로 번역해서 읽음 (번역이 안 되면 영어는 읽지 않음)
+    const ko = await toKo(text, it.o);
+    text = ko || '한국어 설명이 아직 없는 곳입니다.'; lang = 'ko';
+  }
   if (!talkOn) { talkNow = false; return; }
   text = text.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim(); if (text.length > 260) text = text.slice(0, 260).replace(/[^.。!?]*$/, '') || text.slice(0, 260);
   const c = $('chipPoi'); if (c) { c.textContent = `🔊 ${it.name}`; c.onclick = it.o ? () => poiOpen(it.o) : null; poiChipUntil = Date.now() + 8000; clearTimeout(poiChipT); poiChipT = setTimeout(() => { c.textContent = ''; }, 8000); }
   const done = () => { talkNow = false; setTimeout(talkNext, 600); };
-  if (lang === 'en') say(it.name, 'ko', () => text ? say(text, 'en', done) : done());
-  else say(text ? `${it.name}. ${text}` : it.name, 'ko', done);
+  say(text ? `${it.name}. ${text}` : it.name, 'ko', done);
 }
 function poiOpen(o) {   // 로드뷰 위 이름표를 눌렀을 때: 로드뷰 쪽 카드
   const card = $('poiCard'); card.innerHTML = ''; card.appendChild(poiBuild(o, () => { card.style.display = 'none'; })); card.style.display = 'block';
