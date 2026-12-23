@@ -151,7 +151,7 @@
   #rList .lsave { min-width: 44px; padding: 3px 4px; font-size: 12px; } #rList .lsave.ok { color: #667085; } #rList .lsave.dirty { color: #e8590c; border-color: #e8590c; font-weight: bold; } #rList .lsave.err { color: #c4302b; border-color: #c4302b; }
   #rList .crsRow { padding-left: 22px !important; } #rList .crsRow.cur { background: #fff8e6; }
   #rCty.on { border: 2px solid #1a73e8; background: #eef4ff; font-weight: 700; }
-  #rCtyRow { display: flex; align-items: center; gap: 6px; margin: 6px 0; font-size: 13px; font-weight: bold; background: #eef4ff; border: 1px solid #c9dafc; border-radius: 8px; padding: 6px 8px; } #rCtyRow label { white-space: nowrap; flex: none; } #rCty { flex: 0 1 100px; min-width: 64px; padding: 4px; font-weight: normal; } #curLayer { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 5px; padding: 4px 8px; background: #fff; border: 1px solid #c9dafc; border-radius: 6px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #curLayer i { flex: none; width: 12px; height: 12px; border-radius: 50%; } #curLayer b { overflow: hidden; text-overflow: ellipsis; }
+  #rCtyRow { display: flex; align-items: center; gap: 6px; margin: 6px 0; font-size: 13px; font-weight: bold; background: #eef4ff; border: 1px solid #c9dafc; border-radius: 8px; padding: 6px 8px; } #rCtyRow label { white-space: nowrap; flex: none; } #rCty { flex: 0 1 140px; min-width: 96px; padding: 4px; font-weight: normal; } #curLayer { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 5px; padding: 4px 8px; background: #fff; border: 1px solid #c9dafc; border-radius: 6px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #curLayer i { flex: none; width: 12px; height: 12px; border-radius: 50%; } #curLayer b { overflow: hidden; text-overflow: ellipsis; }
   #rList .ctyHead { display: block; font-weight: bold; font-size: 13px; color: #1a73e8; padding: 10px 0 2px; border-bottom: 1px solid #c9d0db; }
   #rList div { display: flex; align-items: center; gap: 6px; padding: 6px 0; border-bottom: 1px solid #eef0f4; font-size: 13px; }
   #rList div span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1160,7 +1160,7 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-23i';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
+const APP_VER = '2026-12-23j';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
 const fsend = m => { try { if (FCH) FCH.postMessage(m); } catch (e) {} };
