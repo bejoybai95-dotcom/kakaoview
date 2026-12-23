@@ -329,7 +329,7 @@
   <div id="pano"></div>
   <button id="bPanoCut" title="선 끊기: 지금 선을 직전 점과 끊고 다음부터 새 선 (지도 오른쪽 클릭과 같음)"><span class="dI">✂</span><span class="dT">끊기</span></button>
   <button id="bPanoDrive" title="자동 전진 출발/정지 (스페이스)"><span class="dI">▶</span><span class="dT">출발</span></button>
-  <div id="panoBtns"><button id="bPanoFs" title="로드뷰 전체화면 / 원래대로 (버튼·☰ 메뉴는 그대로)">⛶</button><button id="bPanoShot" title="지금 화면 캡처 (C)">📷</button><button id="bPanoPoi" title="역사 명소 표시 켜기/끄기 (위키백과)">📜</button><button id="bPanoSeg" title="기록 새로 시작: 빨간 기록선을 여기서 끊고, 다음 걸음부터 새 선으로">✂</button><button id="bPanoRUndo" title="방금 기록된 길 한 걸음 되돌리기 (누를 때마다 한 점씩)">↶</button><button id="bPanoLay" title="배치 바꾸기">⇆</button><button id="bAllFs" title="앱 전체를 꽉 찬 화면으로 (주소창·탭 숨김)">⤢</button><button id="bDock" title="따로 띄운 지도를 닫고 다시 붙이기">🗺</button><button id="bMenu" title="메뉴 열기/닫기 (국가명·자동 전진·캡처·GPX …)">☰</button></div>
+  <div id="panoBtns"><button id="bPanoFs" title="로드뷰 전체화면 / 원래대로 (단축키 F · 버튼·☰ 메뉴는 그대로)">⛶</button><button id="bPanoShot" title="지금 화면 캡처 (C)">📷</button><button id="bPanoPoi" title="역사 명소 표시 켜기/끄기 (위키백과)">📜</button><button id="bPanoSeg" title="기록 새로 시작: 빨간 기록선을 여기서 끊고, 다음 걸음부터 새 선으로">✂</button><button id="bPanoRUndo" title="방금 기록된 길 한 걸음 되돌리기 (누를 때마다 한 점씩)">↶</button><button id="bPanoLay" title="배치 바꾸기">⇆</button><button id="bAllFs" title="앱 전체를 꽉 찬 화면으로 (주소창·탭 숨김)">⤢</button><button id="bDock" title="따로 띄운 지도를 닫고 다시 붙이기">🗺</button><button id="bMenu" title="메뉴 열기/닫기 (국가명·자동 전진·캡처·GPX …)">☰</button></div>
   <div id="floatBar"><b>🗺 지도 창</b><label><input type="checkbox" id="fFollow" checked> 🎯 따라가기</label><label><input type="checkbox" id="fCover"> 파란 선(로드뷰 있는 길)</label><small>지도를 누르면 그 자리로 로드뷰가 이동 (✏️ 그리기 중에는 노선 점 찍기)</small></div>
   <div id="hud"><span class="chip" id="chipDrive">⏸ 정지</span><span class="chip" id="chipVisit">-</span><span class="chip" id="chipFill" hidden title="폰에서 📷로 기록한 곳(사진 없음)을 PC 로드뷰로 같은 자리·같은 방향에서 찍어 채웁니다 · 크롬이 '이 탭 공유'를 한 번 물어요"></span><span class="chip" id="chipHere" title="지금 위치 (나라는 앱 안 국경으로 자동, 도시는 로드뷰 설명에서)"></span><span class="chip" id="chipPoi" title="눌러서 요약 보기"></span></div>
   <div id="poiCard"></div>
@@ -1178,8 +1178,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-24a';
-const APP_BUILD = '261223_2323';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-24b';
+const APP_BUILD = '261224_0022';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
@@ -1207,7 +1207,7 @@ function togglePanoFs() {
   document.body.classList.add('panoOnly', 'noSide');
   const de = document.documentElement;
   if (!document.fullscreenElement && de.requestFullscreen) de.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
-  toast('⛶ 전체화면 · 메뉴는 ☰ · 끝내려면 ⛶ 또는 Esc');
+  toast('⛶ 전체화면 · 메뉴는 ☰ · 끝내려면 ⛶ · F 또는 Esc');
 }
 function endPanoFs() {
   document.body.classList.remove('panoOnly', 'menuOpen'); $('bMenu').classList.remove('on'); $('bMenu').textContent = '☰';
@@ -2065,6 +2065,7 @@ document.addEventListener('keydown', e => {
   else if (e.key === 'Home') { e.preventDefault(); setSpeed(-SPEED_STEP); }
   else if (e.key === 'End') { e.preventDefault(); setSpeed(SPEED_STEP); }
   else if ((e.key === 'c' || e.key === 'C' || e.key === 'ㅊ') && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); $('bShot').click(); }
+  else if ((e.key === 'f' || e.key === 'F' || e.key === 'ㄹ') && !e.ctrlKey && !e.altKey && !e.metaKey && !FLOAT) { if (e.target.isContentEditable || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return; e.preventDefault(); togglePanoFs(); }   // ⛶ 로드뷰 전체화면
 }, true);
 
 let toastTimer;
