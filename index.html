@@ -387,7 +387,7 @@
             </span>
           </div>
           <div id="selBar"><b id="selTxt"></b><button id="sDel">🗑 선택한 점 지우기</button><select id="sCut" title="선택한 구간을 새 조각으로 떼어 내기"><option value="">✂️ 떼어 내기</option></select><button id="sThin" title="모양은 그대로, 촘촘한 점만 솎아 내기">〰 점 줄이기</button><button id="sClr">✖ 선택 풀기</button><small style="color:#667085">선택한 점 하나를 끌면 함께 옮겨집니다</small></div>
-          <div class="keys"><b>✏️ 그리기</b> = 지도를 누를 때마다 끝에 점이 이어짐 · ✏️ 다시 누르면 끝·저장 · <b>✂ 새로 시작</b> = 앞 점과 잇지 않기 · <b>🔧 고치기</b> = ◉ 레이어 선 전부의 점을 끌어 옮기고 ✔ 수정 완료 · 점 사이 흐린 점 끌기 = 점 추가 · <b>점 누르기</b> = 지우기 메뉴 · PC 오른쪽 클릭 = 바로 지우기 · <b>⬚ 범위 선택</b>(PC는 Shift + 끌기)</div>
+          <div class="keys"><b>✏️ 그리기</b> = 지도를 누를 때마다 끝에 점이 이어짐 · ✏️ 다시 누르면 끝·저장 · <b>✂ 새로 시작</b>(또는 지도 🖱 오른쪽 클릭) = 앞 점과 잇지 않기 · <b>🔧 고치기</b> = ◉ 레이어 선 전부의 점을 끌어 옮기고 ✔ 수정 완료 · 점 사이 흐린 점 끌기 = 점 추가 · <b>점 누르기</b> = 지우기 메뉴 · 점 위에서 PC 오른쪽 클릭 = 바로 지우기 · <b>⬚ 범위 선택</b>(PC는 Shift + 끌기)</div>
         </div>
         <span style="display:none"><button id="bGpx"></button><button id="bGpxIn"></button><button id="bGpxMerge"></button><button id="bViewClear"></button>
           <input type="file" id="gpxIn" accept=".gpx" hidden><input type="file" id="gpxMergeIn" accept=".gpx" multiple hidden></span>
@@ -1169,8 +1169,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-23r';
-const APP_BUILD = '261223_2227';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-23s';
+const APP_BUILD = '261223_2234';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
@@ -5235,9 +5235,16 @@ function initMapControls() {
   const cross = document.createElement('div'); cross.id = 'mapCross'; map.getDiv().appendChild(cross);   // 지도 가운데 + 표시
   initBoxSelect();
   let vzT = 0, vzLast = map.getZoom(); map.addListener('zoom_changed', () => { clearTimeout(vzT); vzT = setTimeout(() => { const z = map.getZoom(); if ((z >= 13) !== (vzLast >= 13) || (z >= 15) !== (vzLast >= 15) || z < 13) drawVids(); vzLast = z; }, 250); });
-  map.addListener('rightclick', e => { if (drawing || boxMode || !e.latLng) return; vidMenu(e.latLng); });
-  let vRc = 0; map.addListener('rightclick', () => { vRc = Date.now(); });
-  map.getDiv().addEventListener('contextmenu', e => { setTimeout(() => { if (Date.now() - vRc < 500 || drawing || boxMode) return; const r = map.getDiv().getBoundingClientRect(), q = pxToLL(e.clientX - r.left, e.clientY - r.top); if (q) vidMenu(new google.maps.LatLng(q[0], q[1])); }, 80); });   // 폰: 길게 누르기
+  // 🖱 지도 오른쪽 클릭 = 선을 직전 점과 끊기 (✏️ 그리는 중: 다음 점부터 새 선 · 기록 중: 다음 걸음부터 새 기록선) · Shift+오른쪽 = ▶ 영상 점
+  let vRc = 0, shiftDown = false;
+  addEventListener('keydown', e => { if (e.key === 'Shift') shiftDown = true; }); addEventListener('keyup', e => { if (e.key === 'Shift') shiftDown = false; }); addEventListener('blur', () => { shiftDown = false; });
+  map.addListener('rightclick', e => {
+    vRc = Date.now(); if (boxMode || !e.latLng) return;
+    if (drawing) { drawNewPiece(); return; }
+    if ((e.domEvent && e.domEvent.shiftKey) || shiftDown) { vidMenu(e.latLng); return; }
+    forceSeg = true; updateRecChip(); toast('✂ 선을 끊었습니다 · 다음 걸음부터 새 기록선 (Shift+오른쪽 클릭 = ▶ 영상 점)');
+  });
+  map.getDiv().addEventListener('contextmenu', e => { setTimeout(() => { if (Date.now() - vRc < 500 || boxMode) return; if (drawing) { drawNewPiece(); return; } const r = map.getDiv().getBoundingClientRect(), q = pxToLL(e.clientX - r.left, e.clientY - r.top); if (q) vidMenu(new google.maps.LatLng(q[0], q[1])); }, 80); });   // 폰: 길게 누르기
   drawVids();
 }
 // 🎯 지도를 지금 로드뷰 위치로 (그리고 다시 따라가기)
