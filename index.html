@@ -1139,8 +1139,8 @@ window.initApp = async function () {
   try { paintQuota(true); } catch (e) {}
   try {   // 🏷 판(버전) 표시 · 새 판으로 바뀌었으면 알려 줌
     const vl = $('verLine'), seen = lsGet('kvt_seenVer');
-    vl.textContent = '버전 ' + APP_VER;
-    if (!FLOAT && seen && seen !== APP_VER) { vl.classList.add('new'); vl.textContent = '🆕 버전 ' + APP_VER; setTimeout(() => toast(`🆕 새 버전(${APP_VER})으로 바뀌었습니다`), 1200); setTimeout(() => { vl.classList.remove('new'); vl.textContent = '버전 ' + APP_VER; }, 30000); }
+    vl.textContent = '버전 ' + VER_TXT();
+    if (!FLOAT && seen && seen !== APP_VER) { vl.classList.add('new'); vl.textContent = '🆕 버전 ' + VER_TXT(); setTimeout(() => toast(`🆕 새 버전(${VER_TXT()})으로 바뀌었습니다`), 1200); setTimeout(() => { vl.classList.remove('new'); vl.textContent = '버전 ' + VER_TXT(); }, 30000); }
     if (!FLOAT) lsSet('kvt_seenVer', APP_VER);
   } catch (e) {}
   try { if (!FLOAT && /\bEdg\//.test(navigator.userAgent) && sessionStorage.getItem('kvt_edgeX') !== '1') $('edgeWarn').hidden = false; } catch (e) {}
@@ -1169,7 +1169,9 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-23p';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
+const APP_VER = '2026-12-23q';
+const APP_BUILD = '261223_2224';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const VER_TXT = () => APP_BUILD + APP_VER.slice(-1);   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
 const fsend = m => { try { if (FCH) FCH.postMessage(m); } catch (e) {} };
