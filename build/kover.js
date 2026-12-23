@@ -25,7 +25,7 @@ function pxToLL(x, y) { const ll = map && map._ptToLL(x, y); return ll ? [ll.lat
 let kStepping = false, kAfterStep = null;
 async function step() {
   if (rf) { routeStep(); return; }
-  if (!pano || pano.getStatus() !== 'OK' || kStepping) return;
+  if (!pano || pano.getStatus() !== 'OK' || kStepping || (typeof gapBusy !== 'undefined' && gapBusy)) return;
   kStepping = true;
   try {
     const pos = pano.getPosition(); if (!pos) return;
@@ -43,7 +43,7 @@ async function step() {
     for (const c of cands.sort((a, b) => Math.abs(a.o) - Math.abs(b.o))) if (!seen.has(c.id)) seen.set(c.id, c);
     cands = [...seen.values()];
     if (!driveTimer && !rf) return;   // 찾는 동안 정지했으면 그만
-    if (!cands.length) { stopDrive(); toast('앞으로 갈 로드뷰를 찾지 못했습니다. ← → 로 방향을 돌린 뒤 다시 출발하세요.'); return; }
+    if (!cands.length) { setTimeout(() => skipGap(pos, h), 0); return; }   // 로드뷰가 끊긴 곳: 앞쪽(최대 600m) 가장 가까운 로드뷰로 건너뛰어 계속
     let pick = cands[0];
     if (cands.length > 1 && isVisited(pick)) { const fresh = cands.find(c => !isVisited(c)); if (fresh) pick = fresh; }
     lastPanoId = cur;
