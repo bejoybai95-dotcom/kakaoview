@@ -1176,8 +1176,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-23x';
-const APP_BUILD = '261223_2308';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-23y';
+const APP_BUILD = '261223_2314';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
@@ -1253,6 +1253,7 @@ function floatMainInit() {   // 본 창: 지도 창의 요청 받기
     if (!m || !pano) return;
     if (m.t === 'hello') { const p = pano.getPosition(); if (p) fsend({ t: 'pos', lat: p.lat(), lng: p.lng(), h: pano.getPov().heading }); fstate(); poiSendAll(); if (!floatWin) document.body.classList.add('noSide'); }
     else if (m.t === 'go') { teleport = true; pano.setPosition({ lat: m.lat, lng: m.lng }); }
+    else if (m.t === 'cut') cutLine();
     else if (m.t === 'set' && m.k === 'shots') { DB.getSetting('shots').then(v => { if (v) { shots = v; rebuildShotMarkers(); if (vidNow && $('vidCard').style.display !== 'none') { const x = shots.find(q => isVid(q) && q.lat === vidNow.lat && q.lng === vidNow.lng); if (x) { vidNow = x; openVidCard(x, true); } } } }).catch(() => {}); }
     else if (m.t === 'rAdd') addDrawPoint(new google.maps.LatLng(m.lat, m.lng));
     else if (m.t === 'rPath') setRoutePath(m.pts);
@@ -1435,6 +1436,9 @@ async function initFloat() {
     if (e.placeId) { e.stop(); if (!st.route.drawing) { openPlaceCard(e); return; } }   // 🏷 로고: 이 창에서도 장소 카드
     fsend(st.route.drawing ? { t: 'rAdd', lat: e.latLng.lat(), lng: e.latLng.lng() } : { t: 'go', lat: e.latLng.lat(), lng: e.latLng.lng() });
   });
+  // 🖱 지도 창 오른쪽 클릭 = 선 끊기 (본 창과 같음: ✏️ 그리는 중이면 다음 점부터 새 선, 아니면 다음 걸음부터 새 기록선)
+  map.addListener('rightclick', () => { fsend({ t: 'cut' }); toast(st.route.drawing ? '✂ 새 선을 시작합니다 · 다음 점부터 새 선' : '✂ 선을 끊었습니다 · 다음 걸음부터 새 기록선'); });
+  map.getDiv().addEventListener('contextmenu', e => e.preventDefault());
   map.addListener('dragstart', () => { $('fFollow').checked = false; });
   $('fFollow').onchange = () => { if ($('fFollow').checked && posMarker.getPosition()) map.panTo(posMarker.getPosition()); };
   FCH.onmessage = ({ data: m }) => {
