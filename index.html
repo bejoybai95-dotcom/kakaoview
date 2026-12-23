@@ -105,7 +105,6 @@
   #rList .lcnt { color: #667085; font-size: 11px; white-space: nowrap; } #rList .cdate { color: #98a2b3; font-size: 11px; flex: 0 0 auto !important; }
   #chipVisit.rec { cursor: pointer; color: #fff; }
   #chipHere:empty, .country[hidden] { display: none !important; }
-  #chipAsk { pointer-events: auto; cursor: pointer; background: linear-gradient(90deg, rgba(66,133,244,.95), rgba(155,114,203,.95)); color: #fff; font-weight: 700; }
   #chipFill { pointer-events: auto; cursor: pointer; background: rgba(232,89,12,.92); } #chipFill[hidden] { display: none !important; }
   #vidCard { display: none; flex-direction: column; gap: 6px; position: fixed; right: 12px; bottom: 12px; z-index: 2147483001; width: min(420px, calc(100vw - 24px)); max-height: min(640px, 82vh); overflow: auto; background: #fff; border-radius: 12px; padding: 10px; box-shadow: 0 8px 30px rgba(0,0,0,.35); font-size: 13px; color: #222; }
   body.stack #vidCard { left: 8px; right: 8px; width: auto; bottom: 8px; max-height: 70vh; }
@@ -332,7 +331,7 @@
   <button id="bPanoDrive" title="자동 전진 출발/정지 (스페이스)"><span class="dI">▶</span><span class="dT">출발</span></button>
   <div id="panoBtns"><button id="bPanoFs" title="로드뷰 전체화면 / 원래대로 (버튼·☰ 메뉴는 그대로)">⛶</button><button id="bPanoShot" title="지금 화면 캡처 (C)">📷</button><button id="bPanoPoi" title="역사 명소 표시 켜기/끄기 (위키백과)">📜</button><button id="bPanoSeg" title="기록 새로 시작: 빨간 기록선을 여기서 끊고, 다음 걸음부터 새 선으로">✂</button><button id="bPanoRUndo" title="방금 기록된 길 한 걸음 되돌리기 (누를 때마다 한 점씩)">↶</button><button id="bPanoLay" title="배치 바꾸기">⇆</button><button id="bAllFs" title="앱 전체를 꽉 찬 화면으로 (주소창·탭 숨김)">⤢</button><button id="bDock" title="따로 띄운 지도를 닫고 다시 붙이기">🗺</button><button id="bMenu" title="메뉴 열기/닫기 (국가명·자동 전진·캡처·GPX …)">☰</button></div>
   <div id="floatBar"><b>🗺 지도 창</b><label><input type="checkbox" id="fFollow" checked> 🎯 따라가기</label><label><input type="checkbox" id="fCover"> 파란 선(로드뷰 있는 길)</label><small>지도를 누르면 그 자리로 로드뷰가 이동 (✏️ 그리기 중에는 노선 점 찍기)</small></div>
-  <div id="hud"><span class="chip" id="chipDrive">⏸ 정지</span><span class="chip" id="chipVisit">-</span><span class="chip" id="chipFill" hidden title="폰에서 📷로 기록한 곳(사진 없음)을 PC 로드뷰로 같은 자리·같은 방향에서 찍어 채웁니다 · 크롬이 '이 탭 공유'를 한 번 물어요"></span><span class="chip" id="chipHere" title="지금 위치 (나라는 앱 안 국경으로 자동, 도시는 로드뷰 설명에서)"></span><span class="chip" id="chipAsk" title="지금 보는 장면을 Gemini에게 물어보기: 장면 사진을 찍어 복사하고 Gemini 창을 엽니다 (크롬이 '이 탭 공유'를 물어요) → Gemini 입력칸에 Ctrl+V">✨ Gemini</span><span class="chip" id="chipPoi" title="눌러서 요약 보기"></span></div>
+  <div id="hud"><span class="chip" id="chipDrive">⏸ 정지</span><span class="chip" id="chipVisit">-</span><span class="chip" id="chipFill" hidden title="폰에서 📷로 기록한 곳(사진 없음)을 PC 로드뷰로 같은 자리·같은 방향에서 찍어 채웁니다 · 크롬이 '이 탭 공유'를 한 번 물어요"></span><span class="chip" id="chipHere" title="지금 위치 (나라는 앱 안 국경으로 자동, 도시는 로드뷰 설명에서)"></span><span class="chip" id="chipPoi" title="눌러서 요약 보기"></span></div>
   <div id="poiCard"></div>
   <div id="vidCard"><div class="vcTop"><div><b class="vcName"></b> <small class="vcLay"></small></div><div><button class="vcRen" title="이름 바꾸기">✏️</button><button class="vcGoSv" title="여기로 로드뷰">🚶</button><button class="vcDelPt" title="이 점 지우기">🗑</button><button class="vcX" title="닫기">✖</button></div></div>
     <div class="vcPlayer"></div><div class="vcList"></div>
@@ -1176,8 +1175,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-23v';
-const APP_BUILD = '261223_2256';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-23w';
+const APP_BUILD = '261223_2259';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
@@ -1809,57 +1808,6 @@ $('vidCard').querySelector('.vcRen').onclick = async () => { const sh = vidNow; 
 $('vidCard').querySelector('.vcDelPt').onclick = async () => { const sh = vidNow; if (!sh) return; if (!confirm(`'${sh.memo}' 영상 점과 링크 ${sh.vlinks.length}개를 지울까요?`)) return; const i = shots.indexOf(sh); if (i >= 0) shots.splice(i, 1); $('vidCard').style.display = 'none'; await vidSave(sh); toast('🗑 영상 점을 지웠습니다'); };
 // 📍 지금 위치 표시 (나라_도시 자동)
 let hereT = null;
-// ✨ Gemini에게 물어보기: 크롬의 Gemini 버튼은 웹페이지에서 누를 수 없어서, 질문을 복사하고 Gemini 창을 옆에 엶
-let gemWin = null, gemTextAt = 0, gemQ = '';
-function gemOpen() {
-  const phone = matchMedia('(pointer: coarse)').matches || screen.availWidth < 900;
-  const w = Math.min(560, Math.round(screen.availWidth * 0.4)), h = screen.availHeight - 40, x = screen.availWidth - w;
-  if (gemWin && !gemWin.closed) { gemWin.focus(); return true; }
-  gemWin = phone ? window.open('https://gemini.google.com/app', '_blank') : window.open('https://gemini.google.com/app', 'svtGemini', `popup=yes,width=${w},height=${h},left=${x},top=0`);
-  return !!gemWin;
-}
-function gemQuestion() {
-  const ll = pano && pano.getPosition(), here = ($('chipHere').textContent || '').replace(/^📍\s*/, '').trim(), poi = ($('chipPoi').textContent || '').replace(/^\S+\s*/, '').trim();
-  return `첨부한 사진은 내가 지금 거리뷰(로드뷰·로드뷰)로 보고 있는 장면이야. 위치: ${here || '(위치)'}${ll ? ` (좌표 ${ll.lat().toFixed(6)}, ${ll.lng().toFixed(6)})` : ''}${poi ? ` · 근처: ${poi}` : ''}\n사진에 보이는 건물·거리·풍경이 무엇인지 설명하고, 여행자 입장에서 이곳의 볼거리·역사·근처 가 볼 만한 곳·주의할 점을 알려 줘.`;
-}
-// ✨ Gemini: 지금 로드뷰 장면을 찍어 [사진+질문]을 클립보드에 넣고 Gemini 창을 엶 → Gemini에서 Ctrl+V
-async function askGemini() {
-  // 사진을 붙인 뒤 두 번째로 누르면: 질문 글만 복사 (Gemini가 사진만 붙였을 때)
-  if (Date.now() - gemTextAt < 120000 && gemQ) {
-    gemTextAt = 0;
-    try { await navigator.clipboard.writeText(gemQ); toast('✨ 질문 글을 복사했습니다 · Gemini 입력칸에 Ctrl+V → Enter'); } catch (e) { toast('질문 복사를 브라우저가 막았습니다'); }
-    gemOpen(); return;
-  }
-  gemQ = gemQuestion();
-  const phone = matchMedia('(pointer: coarse)').matches;
-  let blob = null;
-  if (!phone && pano && navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia) {
-    const wasDriving = !!driveTimer; if (wasDriving) stopDrive();
-    const fsEl = document.fullscreenElement;
-    $('hud').style.visibility = 'hidden'; $('toast').style.display = 'none'; document.body.classList.add('shooting');
-    try {
-      const fr = await grabTabFrame();
-      const r = $('pano').getBoundingClientRect(), k = fr.width / innerWidth;
-      const cw = Math.round(r.width * k), ch = Math.round(r.height * k), sc = Math.min(1, 1600 / cw);
-      const cv = document.createElement('canvas'); cv.width = Math.round(cw * sc); cv.height = Math.round(ch * sc);
-      cv.getContext('2d').drawImage(fr, Math.round(r.left * k), Math.round(r.top * k), cw, ch, 0, 0, cv.width, cv.height);
-      blob = await new Promise(res => cv.toBlob(res, 'image/png'));
-    } catch (err) { if (err.name !== 'NotAllowedError') console.warn(err); }
-    $('hud').style.visibility = ''; $('toast').style.display = ''; document.body.classList.remove('shooting');
-    if (fsEl && !document.fullscreenElement) fsEl.requestFullscreen({ navigationUI: 'hide' }).catch(() => {});
-  }
-  let how = '';
-  try {
-    if (blob) { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob, 'text/plain': new Blob([gemQ], { type: 'text/plain' }) })]); how = 'img'; }
-    else { await navigator.clipboard.writeText(gemQ); how = 'txt'; }
-  } catch (e) {
-    try { if (blob) { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); how = 'img'; } } catch (e2) {}
-  }
-  const opened = gemOpen();
-  if (how === 'img') { gemTextAt = Date.now(); toast(`✨ 지금 장면 사진을 복사했습니다 · Gemini 입력칸에 Ctrl+V → 사진이 붙으면 ✨를 한 번 더 눌러 질문 글을 복사 → Ctrl+V → Enter${opened ? '' : ' (창이 막혔으면 ✨를 다시 누르세요)'}`); }
-  else if (how === 'txt') toast(`✨ 질문을 복사했습니다${blob === null && !phone ? ' (화면 공유를 취소해서 사진은 없음)' : ''} · Gemini 입력칸에 Ctrl+V → Enter`);
-  else toast('✨ Gemini 창을 열었습니다 (복사는 이 브라우저가 막았습니다)');
-}
 function updHere() {
   clearTimeout(hereT);
   hereT = setTimeout(() => {
@@ -2076,7 +2024,6 @@ function setSpeed(d) {
 }
 $('bDrive').onclick = toggleDrive;
 $('bPanoDrive').onclick = toggleDrive;
-$('chipAsk').onclick = e => { e.stopPropagation(); askGemini(); };
 // ✂ 선 끊기 (지도 오른쪽 클릭 · 로드뷰 오른쪽 아래 ✂ 단추): 그리는 중이면 다음 점부터 새 선, 아니면 다음 걸음부터 새 기록선
 function cutLine() {
   if (typeof drawing !== 'undefined' && drawing) { drawNewPiece(); return; }
