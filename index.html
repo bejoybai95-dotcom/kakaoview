@@ -146,7 +146,7 @@
   #rList .lsave { min-width: 44px; padding: 3px 4px; font-size: 12px; } #rList .lsave.ok { color: #667085; } #rList .lsave.dirty { color: #e8590c; border-color: #e8590c; font-weight: bold; } #rList .lsave.err { color: #c4302b; border-color: #c4302b; }
   #rList .crsRow { padding-left: 22px !important; } #rList .crsRow.cur { background: #fff8e6; }
   #rCty.on { border: 2px solid #1a73e8; background: #eef4ff; font-weight: 700; }
-  #rCtyRow { display: flex; align-items: center; gap: 6px; margin: 6px 0; font-size: 13px; font-weight: bold; background: #eef4ff; border: 1px solid #c9dafc; border-radius: 8px; padding: 6px 8px; } #rCty { flex: 1; padding: 4px; font-weight: normal; }
+  #rCtyRow { display: flex; align-items: center; gap: 6px; margin: 6px 0; font-size: 13px; font-weight: bold; background: #eef4ff; border: 1px solid #c9dafc; border-radius: 8px; padding: 6px 8px; } #rCtyRow label { white-space: nowrap; flex: none; } #rCty { flex: 0 1 100px; min-width: 64px; padding: 4px; font-weight: normal; } #curLayer { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 5px; padding: 4px 8px; background: #fff; border: 1px solid #c9dafc; border-radius: 6px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } #curLayer i { flex: none; width: 12px; height: 12px; border-radius: 50%; } #curLayer b { overflow: hidden; text-overflow: ellipsis; }
   #rList .ctyHead { display: block; font-weight: bold; font-size: 13px; color: #1a73e8; padding: 10px 0 2px; border-bottom: 1px solid #c9d0db; }
   #rList div { display: flex; align-items: center; gap: 6px; padding: 6px 0; border-bottom: 1px solid #eef0f4; font-size: 13px; }
   #rList div span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -352,7 +352,7 @@
         <label><input type="checkbox" id="oCover"> 로드뷰가 있는 길(파란 선) 보기</label>
         <label><input type="checkbox" id="oBike"> 🚲 자전거 길 보기</label>
       </div>
-      <div class="row" id="rCtyRow"><label for="rCty" title="고른 나라 안의 선·📷만 지도에 보이고, 지도는 그 나라 전체에·로드뷰는 한가운데로 갑니다 (레이어 파일은 그대로)">🌍 나라별 보기</label> <select id="rCty"><option value="">모든 나라</option></select></div>
+      <div class="row" id="rCtyRow"><label for="rCty" title="고른 나라 안의 선·📷만 지도에 보이고, 지도는 그 나라 전체에·로드뷰는 한가운데로 갑니다 (레이어 파일은 그대로)">🌍 나라별 보기</label> <select id="rCty"><option value="">모든 나라</option></select><span id="curLayer" title="지금 기록·그리기·캡처가 들어가는 레이어 (누르면 레이어 목록 열기)"></span></div>
       <details class="route" id="routeBox">
         <summary>🗂 레이어</summary>
         <div id="editBar">
@@ -407,12 +407,12 @@
         <div id="geList"></div>
         <div class="keys">도형을 고르면 주황색이 됩니다. <b>흰 점 끌기</b> = 옮기기 · <b>점 사이 작은 주황 점</b> 끌기(또는 누르기) = 그 자리에 점 추가 · <b>흰 점 누르기</b>(PC: 오른쪽 클릭) = 지우기. 닫힌 도형은 닫힌 채로 유지되고 경계 면적이 바로 다시 계산됩니다. 저장하면 이름·설명은 그대로, 설명의 '경계 ○○㎡'만 새 면적으로 바뀐 <b>"(수정)"</b> 파일이 생깁니다.</div>
       </details>
-      <div class="stats">
+      <div class="stats" hidden>
         <div class="stat"><b id="sDist">0m</b><span>총 이동 거리</span></div>
         <div class="stat"><b id="sDays">0일</b><span>여행한 날</span></div>
         <div class="stat"><b id="sPts">0</b><span>기록 지점</span></div>
       </div>
-      <div class="keys">지도를 누르면 그곳으로 이동합니다(✏️ 그리기 중에는 점 찍기). 노란 사람 아이콘을 끌어다 놓아도 됩니다.</div>
+      <div class="keys" hidden>지도를 누르면 그곳으로 이동합니다(✏️ 그리기 중에는 점 찍기). 노란 사람 아이콘을 끌어다 놓아도 됩니다.</div>
       <details>
         <summary>기록 보관 · 설정</summary>
         <div class="tools">
@@ -1150,7 +1150,7 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-23d';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
+const APP_VER = '2026-12-23e';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
 const fsend = m => { try { if (FCH) FCH.postMessage(m); } catch (e) {} };
@@ -4094,7 +4094,13 @@ function openCourse(r, force) {
   toast(`✏️ '${L ? L.name : ''}' 레이어 고치기${L && L.locked ? ' (🔒 잠김: 고쳐도 저장 안 됨)' : ''} · 다 고치면 ✔ 완료`);
 }
 // 레이어 패널
+function paintCurLayer() {   // 🌍 나라별 보기 오른쪽: 지금 레이어
+  const el = $('curLayer'); if (!el) return; const L = layerOf(activeLayer);
+  el.innerHTML = L ? `<span style="font-weight:normal;color:#555">현재</span><i style="background:${esc(L.color || '#1a73e8')}"></i><b>${esc(L.name)}</b>` : '';
+  el.title = L ? `지금 '${L.name}' 레이어에 기록·그리기·캡처가 들어갑니다 (누르면 레이어 목록 열기)` : '';
+}
 function renderRoutes() {
+  paintCurLayer();
   const box = $('rList'); box.innerHTML = '';
   const sel = $('rCty'), want = lsGet('kvt_rcty') || '';
   const all = allCourses();
@@ -4186,6 +4192,7 @@ function setActiveLayer(id, quiet) {
   activeLayer = id; lsSet('kvt_alayer', id); forceSeg = true;   // 레이어를 바꾸면 기록 선도 새 토막으로
   renderRoutes(); if (!quiet) toast(`◉ 이제 '${layerOf(id).name}' 레이어에 기록·그리기·캡처가 들어갑니다`);
 }
+$('curLayer').onclick = () => { const d = $('routeBox'); d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
 $('rCty').onchange = () => {
   const c = $('rCty').value; lsSet('kvt_rcty', c); renderRoutes(); rebuildShotMarkers();
   if (!c) { toast('🌍 모든 나라를 보여 줍니다'); return; }
