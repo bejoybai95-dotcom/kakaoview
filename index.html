@@ -32,6 +32,7 @@
   #searchRes { position: absolute; left: 8px; right: 8px; top: 100%; z-index: 30; background: #fff; border: 1px solid #c9d0db; border-radius: 8px;
                box-shadow: 0 6px 18px rgba(0,0,0,.15); display: none; max-height: 260px; overflow-y: auto; }
   #searchRes div { padding: 8px 10px; cursor: pointer; border-bottom: 1px solid #eef0f4; font-size: 13px; }
+  [hidden] { display: none !important; }   /* hidden 을 준 칸은 언제나 숨김 */
   #searchRes div:hover { background: #eef4ff; }
   #searchRes div { display: flex; align-items: center; gap: 6px; } #searchRes div span { flex: 1; } #searchRes .sw { flex: none; border: 1px solid #e03131; color: #e03131; background: #fff; border-radius: 12px; font-size: 12px; padding: 2px 8px; cursor: pointer; font-weight: bold; }
   #searchWant { border: 1px solid #e03131 !important; color: #e03131; background: #fff; font-weight: bold; white-space: nowrap; }
@@ -352,7 +353,7 @@
       </div>
       <div class="country" hidden><label for="countryIn">🏳️ 국가명</label>
         <input id="countryIn" placeholder="예: 일본 (캡처 파일 이름 맨 앞에 붙음)" maxlength="30" autocomplete="off"></div>
-      <div class="keys kb"><kbd>Space</kbd> 또는 로드뷰에서 🖱 오른쪽 버튼 = 출발/정지 · <kbd>Home</kbd> 빠르게 · <kbd>End</kbd> 느리게 · <kbd>←</kbd><kbd>→</kbd> 방향 돌리기 · <kbd>C</kbd> 캡처</div>
+      <div class="keys kb" hidden><kbd>Space</kbd> 또는 로드뷰에서 🖱 오른쪽 버튼 = 출발/정지 · <kbd>Home</kbd> 빠르게 · <kbd>End</kbd> 느리게 · <kbd>←</kbd><kbd>→</kbd> 방향 돌리기 · <kbd>C</kbd> 캡처</div>
       <div class="opts">
         <label><input type="checkbox" id="oFollow" checked> 지도가 내 위치 따라가기</label>
         <label><input type="checkbox" id="oCover"> 로드뷰가 있는 길(파란 선) 보기</label>
@@ -1160,7 +1161,7 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-23k';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
+const APP_VER = '2026-12-23l';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
 const fsend = m => { try { if (FCH) FCH.postMessage(m); } catch (e) {} };
