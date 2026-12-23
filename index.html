@@ -390,7 +390,7 @@
         <span style="display:none"><button id="bGpx"></button><button id="bGpxIn"></button><button id="bGpxMerge"></button><button id="bViewClear"></button>
           <input type="file" id="gpxIn" accept=".gpx" hidden><input type="file" id="gpxMergeIn" accept=".gpx" multiple hidden></span>
         <div class="layTitle"><small>(◉ 고른 레이어에 기록·그리기·캡처가 들어감 · ☑ 보이기 · 💾 레이어 저장)</small></div>
-        <div class="row"><button id="bSaveAll" title="바뀐 레이어를 모두 파일로 저장 (Ctrl+S)">💾 전체 저장</button><button id="bSync" title="GitHub로 다른 기기와 맞추기 (설정은 기록 보관 · 설정)">☁ 맞추기</button><button id="bRNew" title="◉ 레이어에 그리기: 지도를 누를 때마다 점이 이어지고, 다시 누르면 끝·저장">✏️ 그리기</button><button id="bLEdit" title="◉ 레이어의 선을 모두 고치기: 점을 끌어 옮기고 ✔ 수정 완료">🔧 고치기</button><button id="bLNew">＋ 새 레이어</button><button id="bLMerge" title="여러 레이어를 골라 한 레이어로 합치기">🔗 합치기</button><button id="bCityGuide" title="도시 이름을 넣으면 위키백과의 이름난 명소를 골라 🎬 영상 점으로 깔아 줍니다 (영상은 점마다 유튜브 찾기로)">🎬 도시 영상 가이드</button><button id="bLOpen" title="GPX 파일을 새 레이어로 열기 (원래 이름·설명을 기억했다가 수정본으로 저장)">📂 GPX 열기</button><button id="bRScan" title="바탕화면 앱 폴더의 코스 폴더에 있는 레이어 파일(GPX)을 다시 읽기">📂 코스 폴더 다시 읽기</button>
+        <div class="row"><button id="bSaveAll" title="바뀐 레이어를 모두 파일로 저장 (Ctrl+S)">💾 전체 저장</button><button id="bSync" title="GitHub로 다른 기기와 맞추기 (설정은 기록 보관 · 설정)">☁ 맞추기</button><button id="bRNew" title="◉ 레이어에 그리기: 지도를 누를 때마다 점이 이어지고, 다시 누르면 끝·저장">✏️ 그리기</button><button id="bLEdit" title="◉ 레이어의 선을 모두 고치기: 점을 끌어 옮기고 ✔ 수정 완료">🔧 고치기</button><button id="bLNew">＋ 새 레이어</button><button id="bLMerge" title="여러 레이어를 골라 한 레이어로 합치기">🔗 합치기</button><button id="bFixJumps" title="기록 선에서 한 번에 60m 넘게 건너뛰어 직선으로 이어진 곳을 찾아 끊습니다">✂ 튀는 선 정리</button><button id="bCityGuide" title="도시 이름을 넣으면 위키백과의 이름난 명소를 골라 🎬 영상 점으로 깔아 줍니다 (영상은 점마다 유튜브 찾기로)">🎬 도시 영상 가이드</button><button id="bLOpen" title="GPX 파일을 새 레이어로 열기 (원래 이름·설명을 기억했다가 수정본으로 저장)">📂 GPX 열기</button><button id="bRScan" title="바탕화면 앱 폴더의 코스 폴더에 있는 레이어 파일(GPX)을 다시 읽기">📂 코스 폴더 다시 읽기</button>
           <input type="file" id="layIn" accept=".gpx,application/gpx+xml,application/xml,text/xml" multiple hidden></div>
         <div id="lineSel"><b id="lsTxt"></b><button id="lsDel">🗑 지우기</button><select id="lsMove"><option value="">↪ 다른 레이어로</option></select><button id="lsJoin" title="가까운 끝끼리 이어 한 선으로">🔗 한 선으로 잇기</button><button id="lsClr">✖ 선택 풀기</button></div>
         <div id="rList"></div>
@@ -1161,7 +1161,7 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-23m';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
+const APP_VER = '2026-12-23n';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
 const fsend = m => { try { if (FCH) FCH.postMessage(m); } catch (e) {} };
@@ -1810,6 +1810,7 @@ function onMove() {
   if ($('oFollow').checked) map.panTo(ll);
   fsend({ t: 'pos', lat, lng, h: pano.getPov().heading });
   const jumped = teleport; teleport = false;
+  if (jumped) forceSeg = true;   // 순간이동(지도 클릭·검색·끌어 놓기·목록에서 열기): 무조건 새 선
   if (noRecord) { forceSeg = true; return; }   // 📱→📷 채우는 동안은 길을 기록하지 않음
   record(lat, lng, jumped);
 }
@@ -1859,6 +1860,38 @@ function recUndo() {
   toast(`↶ 기록 한 점을 되돌렸습니다${left ? ` (이 선에 ${left}점 남음)` : ' (이 선은 비었습니다)'}`);
 }
 $('bPanoSeg').onclick = recNewSeg; $('bPanoRUndo').onclick = recUndo;
+// ✂ 튀는 선 정리: 지금까지의 기록에서 한 번에 JUMP(m)보다 멀리 건너뛴 곳을 찾아 선을 끊음 (점은 그대로)
+async function fixJumps() {
+  if (FLOAT) { toast('본 창에서 해 주세요'); return; }
+  // 먼저 어디를 끊을지만 계산 (기록은 아직 안 바꿈)
+  const plan = [], last = new Map(), skip = new Set(); let segNo = meta.seg;
+  const curNew = new Map();
+  pts.forEach((p, i) => {
+    const old = p[3], m = segMeta[old];
+    if (m && (m.pts || m.del)) { if (m.pts) skip.add(old); return; }   // 손으로 고친 선·지운 선은 그대로
+    const prev = last.get(old); last.set(old, p);
+    if (prev && dist(prev[0], prev[1], p[0], p[1]) > JUMP) curNew.set(old, ++segNo);
+    if (curNew.has(old)) plan.push([i, curNew.get(old), old]);
+  });
+  const cuts = segNo - meta.seg;
+  if (!cuts) { toast(`✂ 튀는 선이 없습니다 (한 번에 ${JUMP}m 넘게 건너뛴 곳 없음)${skip.size ? ` · 손으로 고친 선 ${skip.size}개는 건드리지 않았습니다` : ''}`); return; }
+  const ok = await askBox(`<b>✂ 튀는 선 ${cuts}곳을 끊을까요?</b><div style="font-size:13px;margin-top:6px">기록에서 한 번에 ${JUMP}m 넘게 건너뛰어 직선으로 이어진 곳입니다. 점은 그대로 두고 그 자리에서 선만 나눕니다.${skip.size ? `<br><small>손으로 고친 선 ${skip.size}개는 건드리지 않습니다</small>` : ''}</div>`, '끊기');
+  if (!ok) return;
+  const lids = new Set();
+  for (const [i, ns, old] of plan) {
+    const m = segMeta[old];
+    if (!segMeta[ns]) { segMeta[ns] = { ...(m || { layer: activeLayer }), t: pts[i][2] }; delete segMeta[ns].pts; }
+    if (m && m.layer) lids.add(m.layer);
+    pts[i][3] = ns;
+  }
+  meta.seg = segNo;
+  const out = { meta }; meta.chunks = Math.ceil(pts.length / CHUNK);
+  for (let k = 0; k < meta.chunks; k++) out['c' + k] = pts.slice(k * CHUNK, (k + 1) * CHUNK);
+  chunk = meta.chunks ? pts.slice((meta.chunks - 1) * CHUNK) : [];
+  await DB.setMany(out); await DB.setSetting('segMeta', segMeta).catch(() => {});
+  forceSeg = true; buildSegPts(); drawAllTrails(); updateStats(); lids.forEach(id => markLayer(id)); fsend({ t: 'set', k: 'segMeta' }); renderRoutes();
+  toast(`✂ 튀는 선 ${cuts}곳을 끊었습니다`);
+}
 // ---------- 지도에 지나온 길 ----------
 const lineStyle = { strokeColor: '#e8352f', strokeOpacity: 0.9, strokeWeight: 5, clickable: false, zIndex: 10 };
 // 기록 토막마다 그 레이어 색으로(가늘게). 지운 토막·숨긴 레이어·편집 중인 토막은 안 그림. 누르면 그 기록을 코스로 열기
@@ -1922,8 +1955,13 @@ function showDrive() {
   $('speed').textContent = (interval / 1000).toFixed(1) + '초';
   $('chipDrive').textContent = on ? `${rf ? '🚲 노선 따라' : '▶ 자동 전진'} · ${(interval / 1000).toFixed(1)}초마다` : (rf ? '🚲 노선 따라 · 정지' : '⏸ 정지');
 }
-function startDrive() { stopDrive(); lastPanoId = null; driveTimer = setInterval(step, interval); showDrive(); }
-function stopDrive() { clearInterval(driveTimer); driveTimer = null; showDrive(); }
+function startDrive() {
+  stopDrive(); lastPanoId = null;
+  if (typeof drawing !== 'undefined' && drawing) { finishDraw().catch(console.error); toast('✏️ 그리기를 마치고 자동 전진을 시작합니다 (그리기 점과 주행 선이 섞이지 않게)'); }
+  forceSeg = true;   // ▶ 출발 = 새 선
+  driveTimer = setInterval(step, interval); showDrive();
+}
+function stopDrive() { if (driveTimer) forceSeg = true; clearInterval(driveTimer); driveTimer = null; showDrive(); }   // ⏸ 정지 = 지금 선은 끝
 function toggleDrive() { driveTimer ? stopDrive() : startDrive(); }
 function setSpeed(d) {
   interval = Math.max(SPEED_MIN, Math.min(SPEED_MAX, interval + d));
@@ -5248,6 +5286,7 @@ function goTo(lat, lng, label) {
 $('searchGo').onclick = doSearch;
 $('searchWant').onclick = () => { if (lastFound) wantPlace(lastFound.lat, lastFound.lng, $('searchIn').value.trim() || lastFound.name); };
 $('bCityGuide').onclick = () => cityGuide();
+$('bFixJumps').onclick = () => fixJumps();
 $('edgeX').onclick = () => { $('edgeWarn').hidden = true; try { sessionStorage.setItem('kvt_edgeX', '1'); } catch (e) {} };
 $('searchIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doSearch(); } if (e.key === 'Escape') $('searchRes').style.display = 'none'; });
 document.addEventListener('click', e => { if (!$('searchBar').contains(e.target)) $('searchRes').style.display = 'none'; });
