@@ -1091,6 +1091,8 @@ else {
 // ---------- 본 화면 ----------
 let teleport = true;   // 다음 위치 변화가 순간이동(지도 클릭·검색 등)이면 true → 선을 끊음
 let segExtra = [];
+// 🎯 따라가기: 체크는 사람이 직접 끌 때만 꺼짐. 전체 보기(맞춤)·지도 끌기 직후 잠깐(4초)만 따라가기를 쉬어서 그 화면이 바로 안 사라지게
+let followHold = 0; const holdFollow = () => { followHold = Date.now() + 4000; };
 let map, pano, coverage, posMarker, segLines = new Map(), interval = 2000, driveTimer = null, turnAnim = null, lastPanoId = null;
 
 window.initApp = async function () {
@@ -1139,7 +1141,7 @@ window.initApp = async function () {
   initRoutes().then(() => setTimeout(syncInit, 1500));
   poiOn = lsGet('kvt_poi') !== '0'; $('bPanoPoi').classList.toggle('on', poiOn); $('bPanoPoi').onclick = () => setPoiOn(!poiOn);
   initMapControls();
-  map.addListener('dragstart', () => { $('oFollow').checked = false; });
+  map.addListener('dragstart', holdFollow); map.addListener('drag', holdFollow);   // 끄는 동안만 잠깐 멈춤 (따라가기 체크는 그대로)
   $('oCover').onchange = () => coverage.setMap($('oCover').checked ? map : null);
   $('oFollow').onchange = () => { if ($('oFollow').checked && pano.getPosition()) map.panTo(pano.getPosition()); };
   if (window.__appInitHook) window.__appInitHook();   // 카카오 앱이 덧붙이는 준비
@@ -1176,8 +1178,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-23z';
-const APP_BUILD = '261223_2316';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-24a';
+const APP_BUILD = '261223_2323';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
@@ -1442,18 +1444,18 @@ async function initFloat() {
   // 🖱 지도 창 오른쪽 클릭 = 선 끊기 (본 창과 같음: ✏️ 그리는 중이면 다음 점부터 새 선, 아니면 다음 걸음부터 새 기록선)
   map.addListener('rightclick', () => { fsend({ t: 'cut' }); toast(st.route.drawing ? '✂ 새 선을 시작합니다 · 다음 점부터 새 선' : '✂ 선을 끊었습니다 · 다음 걸음부터 새 기록선'); });
   map.getDiv().addEventListener('contextmenu', e => e.preventDefault());
-  map.addListener('dragstart', () => { $('fFollow').checked = false; });
+  map.addListener('dragstart', holdFollow); map.addListener('drag', holdFollow);
   $('fFollow').onchange = () => { if ($('fFollow').checked && posMarker.getPosition()) map.panTo(posMarker.getPosition()); };
   FCH.onmessage = ({ data: m }) => {
     if (!m) return;
-    if (m.t === 'pos') { const ll = { lat: m.lat, lng: m.lng }; posMarker.setPosition(ll); const ic = posMarker.getIcon(); ic.rotation = m.h; posMarker.setIcon(ic); if ($('fFollow').checked) map.panTo(ll); }
+    if (m.t === 'pos') { const ll = { lat: m.lat, lng: m.lng }; posMarker.setPosition(ll); const ic = posMarker.getIcon(); ic.rotation = m.h; posMarker.setIcon(ic); if ($('fFollow').checked && Date.now() > followHold) map.panTo(ll); }
     else if (m.t === 'poi') { poiOn = m.on; m.list.forEach(o => { if (!poiAll.has(o.id)) { poiAll.set(o.id, o); poiAddMarker(o); } }); }
     else if (m.t === 'poiOn') { poiOn = m.on; poiMk.forEach(mk => mk.setMap(m.on ? map : null)); if (!m.on && poiIw) poiIw.close(); }
     else if (m.t === 'h') { const ic = posMarker.getIcon(); ic.rotation = m.h; posMarker.setIcon(ic); }
     else if (m.t === 'pt') { pts.push(m.p); addToTrail(m.p); }
     else if (m.t === 'set') { if (m.k === 'shots') drawShots(); else if (m.k === 'layers' || m.k === 'segMeta') (m.k === 'segMeta' ? new Promise(r => setTimeout(r, 500)).then(loadData) : Promise.resolve()).then(loadLay).then(() => { buildSegPts(); drawAllTrails(); drawShots(); }); }
     else if (m.t === 'mstate') { st = m; const c = st.curId || null; if ((curRoute && curRoute.id) !== c) { curRoute = c ? { id: c } : null; drawAllTrails(); } render(); }
-    else if (m.t === 'fit') { const b = new google.maps.LatLngBounds(); m.pts.forEach(p => b.extend({ lat: p[0], lng: p[1] })); map.fitBounds(b); $('fFollow').checked = false; }
+    else if (m.t === 'fit') { const b = new google.maps.LatLngBounds(); m.pts.forEach(p => b.extend({ lat: p[0], lng: p[1] })); map.fitBounds(b); holdFollow(); }
   };
   addEventListener('pagehide', () => fsend({ t: 'bye' }));
   fsend({ t: 'hello' });
@@ -1713,7 +1715,7 @@ function drawVids() {
       const m = new google.maps.Marker({ map, position: { lat, lng }, icon: a.length > 1 ? vidSvg(a.length, false, true) : vidSvg(a[0].vlinks.length, false, false), zIndex: 920, title: a.length > 1 ? `영상 점 ${a.length}곳 · 누르면 확대` : a[0].memo });
       m.addListener('click', () => {
         if (a.length === 1) { openVidCard(a[0]); return; }
-        const b = new google.maps.LatLngBounds(); a.forEach(x => b.extend({ lat: x.lat, lng: x.lng })); $('oFollow').checked = false; map.fitBounds(b, 60);
+        const b = new google.maps.LatLngBounds(); a.forEach(x => b.extend({ lat: x.lat, lng: x.lng })); holdFollow(); map.fitBounds(b, 60);
         setTimeout(() => { if (map.getZoom() < 13) map.setZoom(13); }, 300);
       });
       vidMk.push(m);
@@ -1831,7 +1833,7 @@ function onMove() {
   const ll = pano.getPosition(); if (!ll) return;
   const lat = ll.lat(), lng = ll.lng();
   posMarker.setPosition(ll);
-  if ($('oFollow').checked) map.panTo(ll);
+  if ($('oFollow').checked && Date.now() > followHold) map.panTo(ll);
   fsend({ t: 'pos', lat, lng, h: pano.getPov().heading });
   const jumped = teleport; teleport = false;
   if (jumped) forceSeg = true;   // 순간이동(지도 클릭·검색·끌어 놓기·목록에서 열기): 무조건 새 선
@@ -3402,12 +3404,12 @@ function fitMiddle(pp, label) {
     use = pp.filter(q => q[0] >= a0 && q[0] <= a1 && q[1] >= o0 && q[1] <= o1); if (!use.length) use = pp;
   }
   const b = new google.maps.LatLngBounds(); use.forEach(q => b.extend({ lat: q[0], lng: q[1] }));
-  $('oFollow').checked = false; map.fitBounds(b, 40); fsend({ t: 'fit', pts: use });
+  holdFollow(); map.fitBounds(b, 40); fsend({ t: 'fit', pts: use });
   const med = a => { const s2 = a.slice().sort((x, y) => x - y); return s2[s2.length >> 1]; };
   const mla = med(use.map(q => q[0])), mlo = med(use.map(q => q[1]));
   let best = use[0], bd = Infinity; use.forEach(q => { const d = (q[0] - mla) ** 2 + ((q[1] - mlo) * Math.cos(mla * Math.PI / 180)) ** 2; if (d < bd) { bd = d; best = q; } });
   new google.maps.StreetViewService().getPanorama({ location: { lat: best[0], lng: best[1] }, radius: 1000, preference: google.maps.StreetViewPreference.NEAREST, sources: [google.maps.StreetViewSource.OUTDOOR] })
-    .then(({ data }) => { teleport = true; pano.setPano(data.location.pano); setTimeout(() => { $('oFollow').checked = false; }, 0); toast(`🎯 '${label}' 한가운데 로드뷰로 옮겼습니다 · 지도는 전체가 보이게`); })
+    .then(({ data }) => { teleport = true; pano.setPano(data.location.pano); setTimeout(() => { holdFollow(); }, 0); toast(`🎯 '${label}' 한가운데 로드뷰로 옮겼습니다 · 지도는 전체가 보이게`); })
     .catch(() => toast(`🎯 '${label}' 전체를 지도에 맞췄습니다 (한가운데 1km 안에는 로드뷰가 없어 그대로)`));
 }
 function lzFit(lid, cty) {
@@ -3530,7 +3532,7 @@ async function layerEdStart(lid) {
     c.pts.forEach(p => bb.extend({ lat: +p[0], lng: +p[1] }));
   });
   layerEd.last = leSnap();
-  $('oFollow').checked = false; map.fitBounds(bb, 40); fsend({ t: 'fit', pts: [].concat(...cs.map(c => c.pts.map(q => [+q[0], +q[1]]))) });
+  holdFollow(); map.fitBounds(bb, 40); fsend({ t: 'fit', pts: [].concat(...cs.map(c => c.pts.map(q => [+q[0], +q[1]]))) });
   updateBanner(); fstate();
   toast(`🔧 '${L.name}' 고치기 · 점을 끌어 옮기세요 (선 가운데 흐린 점을 끌면 새 점) · 점을 누르면 지우기 · 끝나면 ✔ 수정 완료`);
 }
@@ -4406,7 +4408,7 @@ function renderRoutes() {
       else if (act === 'merge') openMergeDlg([L.id]);
       else if (act === 'split') splitLayerByCountry(L);
       else if (act === 'fit') { layerZoom(L.id); return; }
-      else if (act === 'fitAll') { const pp = [].concat(...mine.map(r => r.pts)); if (pp.length) { const b = new google.maps.LatLngBounds(); pp.forEach(p => b.extend({ lat: p[0], lng: p[1] })); $('oFollow').checked = false; map.fitBounds(b, 40); fsend({ t: 'fit', pts: pp }); } }
+      else if (act === 'fitAll') { const pp = [].concat(...mine.map(r => r.pts)); if (pp.length) { const b = new google.maps.LatLngBounds(); pp.forEach(p => b.extend({ lat: p[0], lng: p[1] })); holdFollow(); map.fitBounds(b, 40); fsend({ t: 'fit', pts: pp }); } }
       else if (act === 'del') {
         if (layers.length === 1) { alert('레이어가 하나뿐이라 지울 수 없습니다. 이름을 바꿔 쓰세요.'); return; }
         if (!confirm(`'${L.name}' 레이어와 그 안의 코스 ${mine.length}개를 지울까요?\n(그 레이어의 📷 캡처 표시는 '${layers.find(x => x !== L).name}' 레이어로 옮겨집니다. 사진 파일은 그대로)`)) return;
@@ -4471,7 +4473,7 @@ $('layIn').onchange = async ev => {
       let lname = base, k = 2; while (layers.some(x => x.name === lname)) lname = `${base} (${k++})`;
       const L = addLayer(lname, vids0.length && !shapes.length ? '#e53935' : undefined);
       vids0.forEach(v => { v.layer = L.id; v.dir = L.name; shots.push(v); });
-      if (vids0.length) { await saveShots(); if (!shapes.length) { layerDirty[L.id] = true; markLayer(L.id); const b = new google.maps.LatLngBounds(); vids0.forEach(v => b.extend({ lat: v.lat, lng: v.lng })); $('oFollow').checked = false; map.fitBounds(b, 50); toast(`▶ '${L.name}' 레이어: 영상 점 ${vids0.length}곳 · 링크 ${vids0.reduce((a, v) => a + v.vlinks.length, 0)}개`); continue; } }
+      if (vids0.length) { await saveShots(); if (!shapes.length) { layerDirty[L.id] = true; markLayer(L.id); const b = new google.maps.LatLngBounds(); vids0.forEach(v => b.extend({ lat: v.lat, lng: v.lng })); holdFollow(); map.fitBounds(b, 50); toast(`▶ '${L.name}' 레이어: 영상 점 ${vids0.length}곳 · 링크 ${vids0.reduce((a, v) => a + v.vlinks.length, 0)}개`); continue; } }
       const els = { trk: [...doc.getElementsByTagName('trk')], rte: [...doc.getElementsByTagName('rte')] };
       const perTrk = {}; shapes.forEach(sh => { const key = sh.kind + ':' + sh.ti; perTrk[key] = (perTrk[key] || 0) + 1; });
       const src = { file: base, text, shapes: [], area0: {}, desc0: {} };
@@ -4493,7 +4495,7 @@ $('layIn').onchange = async ev => {
   lsSet('kvt_ldirty', JSON.stringify(layerDirty));
   await saveLayers(); await saveRoutes();
   if (last) {
-    const pp = [].concat(...routes.filter(r => r.layer === last.id).map(r => r.pts)); if (pp.length) { const b = new google.maps.LatLngBounds(); pp.forEach(p => b.extend({ lat: p[0], lng: p[1] })); $('oFollow').checked = false; map.fitBounds(b, 40); fsend({ t: 'fit', pts: pp }); }
+    const pp = [].concat(...routes.filter(r => r.layer === last.id).map(r => r.pts)); if (pp.length) { const b = new google.maps.LatLngBounds(); pp.forEach(p => b.extend({ lat: p[0], lng: p[1] })); holdFollow(); map.fitBounds(b, 40); fsend({ t: 'fit', pts: pp }); }
     toast(`📂 '${last.name}' 레이어로 열었습니다 · 코스를 누르면 고칠 수 있고, ⋯ → 수정본으로 저장`);
   }
 };
@@ -4820,7 +4822,7 @@ async function migrateShotFolders(dir) {
 function fitRoute() {
   const a = routePts(); if (!a.length) return;
   const b = new google.maps.LatLngBounds(); a.forEach(p => b.extend({ lat: p[0], lng: p[1] }));
-  $('oFollow').checked = false; map.fitBounds(b, 40);
+  holdFollow(); map.fitBounds(b, 40);
 }
 // GPX 내보내기 / 불러오기
 function toGpx(name, a) {
@@ -5301,7 +5303,7 @@ function panoToMap() {
 }
 function locateMe() {
   if (!navigator.geolocation) { toast('이 기기·브라우저에서는 현재 위치를 알 수 없습니다'); return; }
-  $('oFollow').checked = false;      // 지도가 로드뷰를 따라가지 않게
+  holdFollow();      // 지도가 로드뷰를 따라가지 않게
   wantCenter = true;
   if (meLast) { map.panTo(meLast); if (map.getZoom() < 16) map.setZoom(17); }
   if (meWatch == null) {
@@ -5391,7 +5393,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 $('bFit').onclick = () => {
   if (!pts.length) return;
   const b = new google.maps.LatLngBounds(); pts.forEach(p => b.extend({ lat: p[0], lng: p[1] }));
-  $('oFollow').checked = false; map.fitBounds(b, 30);
+  holdFollow(); map.fitBounds(b, 30);
 };
 // ---------- 백업 폴더 (크롬의 파일 시스템 접근 기능) ----------
 // 처음 한 번 폴더를 고르면(기본으로 바탕화면에서 시작) 그 폴더를 기억해 두고, 다음부터는 바로 그 폴더에 저장.
