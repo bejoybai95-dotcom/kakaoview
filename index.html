@@ -1176,8 +1176,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-23y';
-const APP_BUILD = '261223_2314';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-23z';
+const APP_BUILD = '261223_2316';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
@@ -1304,7 +1304,8 @@ async function initFloat() {
     icon: { path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW, scale: 6, fillColor: '#f29900', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2, rotation: 0 } });
   drawAllTrails();
   coverage = new google.maps.StreetViewCoverageLayer();
-  $('fCover').onchange = () => coverage.setMap($('fCover').checked ? map : null);
+  $('fCover').onchange = () => { const on = $('fCover').checked; coverage.setMap(on ? map : null); lsSet('kvt_fcover', on ? '1' : '0'); if (window.__fbC) __fbC.classList.toggle('on', on); };
+  if (lsGet('kvt_fcover') === '1') { $('fCover').checked = true; $('fCover').onchange(); }
   let fm = [], rl = null;
   const drawShots = async () => {
     fm.forEach(m => m.setMap(null)); fm = [];
@@ -1430,7 +1431,9 @@ async function initFloat() {
   });
   const bI = mkBtn('🏷', '지도 위 가게·명소 로고 누르기 켜기/끄기', () => { iconsOn = !iconsOn; lsSet('kvt_icons', iconsOn ? '1' : '0'); map.setOptions({ clickableIcons: iconsOn }); bI.classList.toggle('on', iconsOn); if (!iconsOn) $('placeCard').style.display = 'none'; fsend({ t: 'icons', on: iconsOn }); });
   iconsOn = lsGet('kvt_icons') !== '0'; bI.classList.toggle('on', iconsOn);
-  box2.append(bD, bE, bU, bB, bX); map.controls[google.maps.ControlPosition.LEFT_BOTTOM].push(box2); initBoxSelect();
+  const bC = mkBtn('🔵', '로드뷰가 있는 길(파란 선) 보기 켜기/끄기', () => { $('fCover').checked = !$('fCover').checked; $('fCover').onchange(); });
+  window.__fbC = bC; bC.classList.toggle('on', $('fCover').checked);
+  box2.append(bD, bE, bU, bB, bC, bX); map.controls[google.maps.ControlPosition.LEFT_BOTTOM].push(box2); initBoxSelect();
   drawShots(); render();
   map.addListener('click', e => {
     if (e.placeId) { e.stop(); if (!st.route.drawing) { openPlaceCard(e); return; } }   // 🏷 로고: 이 창에서도 장소 카드
@@ -5250,7 +5253,9 @@ function initMapControls() {
   const bGo = mkBtn('🚶', '지도 가운데(+)로 로드뷰 이동', panoToMap);
   const bFl = mkBtn('🪟', '지도를 새 창으로 따로 띄우기 (듀얼 모니터)', openFloat);
   const bI = mkBtn('🏷', '지도 위 가게·명소 로고 누르기 켜기/끄기 (누르면 구글 장소 카드)', () => setIconsOn(!iconsOn));
-  box.append(bMe, bSv, bGo, bFl); bI.style.display = 'none';
+  const bC = mkBtn('🔵', '로드뷰가 있는 길(파란 선) 보기 켜기/끄기', () => { $('oCover').checked = !$('oCover').checked; $('oCover').onchange(); syncC(); });
+  const syncC = () => bC.classList.toggle('on', $('oCover').checked); $('oCover').addEventListener('change', syncC); setTimeout(syncC, 0);
+  box.append(bMe, bSv, bGo, bFl, bC); bI.style.display = 'none';
   const box2 = document.createElement('div'); box2.className = 'mapCtl row';
   const bD = mkBtn('✏️', '그리기: ◉ 레이어에 점을 이어 그리기 · 다시 누르면 끝·저장', () => toggleDraw());
   const bE = mkBtn('🔧', '고치기: ◉ 레이어의 선을 모두 고치기 (점을 끌어 옮기기)', () => (layerEd ? leFinish(true) : layerEdStart(activeLayer)));
@@ -5367,7 +5372,7 @@ function goTo(lat, lng, label) {
   new google.maps.StreetViewService().getPanorama({ location: ll, radius: 1000, preference: google.maps.StreetViewPreference.NEAREST, sources: [google.maps.StreetViewSource.OUTDOOR] })
     .then(({ data }) => { teleport = true; pano.setPano(data.location.pano); $('oFollow').checked = true; toast(`🔍 ${label || '검색한 곳'} 근처 로드뷰로 이동했습니다`); })
     .catch(() => toast(`${label || '그곳'} 근처 1km 안에 로드뷰가 없습니다. 지도에서 파란 선(로드뷰 있는 길)을 클릭해 보세요.`));
-  $('oCover').checked = true; coverage.setMap(map);
+  $('oCover').checked = true; coverage.setMap(map); $('oCover').dispatchEvent(new Event('change'));
 }
 $('searchGo').onclick = doSearch;
 $('searchWant').onclick = () => { if (lastFound) wantPlace(lastFound.lat, lastFound.lng, $('searchIn').value.trim() || lastFound.name); };
