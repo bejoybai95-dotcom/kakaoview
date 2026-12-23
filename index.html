@@ -1178,8 +1178,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-24b';
-const APP_BUILD = '261224_0022';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-24c';
+const APP_BUILD = '261224_0030';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
@@ -1255,7 +1255,7 @@ function floatMainInit() {   // 본 창: 지도 창의 요청 받기
     if (!m || !pano) return;
     if (m.t === 'hello') { const p = pano.getPosition(); if (p) fsend({ t: 'pos', lat: p.lat(), lng: p.lng(), h: pano.getPov().heading }); fstate(); poiSendAll(); if (!floatWin) document.body.classList.add('noSide'); }
     else if (m.t === 'go') { teleport = true; pano.setPosition({ lat: m.lat, lng: m.lng }); }
-    else if (m.t === 'cut') cutLine();
+    else if (m.t === 'rclick') { if (typeof drawing !== 'undefined' && drawing) drawNewPiece(); else { toggleDrive(); toast(driveTimer ? '▶ 출발 (지도 창 오른쪽 클릭)' : '⏸ 정지 (지도 창 오른쪽 클릭)'); } }
     else if (m.t === 'set' && m.k === 'shots') { DB.getSetting('shots').then(v => { if (v) { shots = v; rebuildShotMarkers(); if (vidNow && $('vidCard').style.display !== 'none') { const x = shots.find(q => isVid(q) && q.lat === vidNow.lat && q.lng === vidNow.lng); if (x) { vidNow = x; openVidCard(x, true); } } } }).catch(() => {}); }
     else if (m.t === 'rAdd') addDrawPoint(new google.maps.LatLng(m.lat, m.lng));
     else if (m.t === 'rPath') setRoutePath(m.pts);
@@ -1441,8 +1441,8 @@ async function initFloat() {
     if (e.placeId) { e.stop(); if (!st.route.drawing) { openPlaceCard(e); return; } }   // 🏷 로고: 이 창에서도 장소 카드
     fsend(st.route.drawing ? { t: 'rAdd', lat: e.latLng.lat(), lng: e.latLng.lng() } : { t: 'go', lat: e.latLng.lat(), lng: e.latLng.lng() });
   });
-  // 🖱 지도 창 오른쪽 클릭 = 선 끊기 (본 창과 같음: ✏️ 그리는 중이면 다음 점부터 새 선, 아니면 다음 걸음부터 새 기록선)
-  map.addListener('rightclick', () => { fsend({ t: 'cut' }); toast(st.route.drawing ? '✂ 새 선을 시작합니다 · 다음 점부터 새 선' : '✂ 선을 끊었습니다 · 다음 걸음부터 새 기록선'); });
+  // 🖱 지도 창 오른쪽 클릭 = ▶ 출발 / ⏸ 정지 (본 창과 같음 · ✏️ 그리는 중이면 다음 점부터 새 선)
+  map.addListener('rightclick', () => { fsend({ t: 'rclick' }); });
   map.getDiv().addEventListener('contextmenu', e => e.preventDefault());
   map.addListener('dragstart', holdFollow); map.addListener('drag', holdFollow);
   $('fFollow').onchange = () => { if ($('fFollow').checked && posMarker.getPosition()) map.panTo(posMarker.getPosition()); };
@@ -2008,6 +2008,32 @@ function updateStats() {
 // ---------- 자동 전진 ----------
 const angDiff = (a, b) => { const d = Math.abs(((a - b) % 360 + 360) % 360); return d > 180 ? 360 - d : d; };
 
+// 🚧 로드뷰가 없는 구간: 가던 방향 앞쪽(최대 600m)에서 가장 가까운 로드뷰를 찾아 옮긴 뒤 계속 달림
+let gapBusy = false;
+async function skipGap(pos, h) {
+  if (gapBusy) return;
+  if (!pos) { stopDrive(); return; }
+  gapBusy = true;
+  const cur = pano.getPano(), la = pos.lat(), lo = pos.lng(), sv = new google.maps.StreetViewService();
+  let hit = null;
+  try {
+    for (const d of [25, 50, 80, 120, 180, 260, 400, 600]) {
+      if (!driveTimer) break;
+      const t = offset(la, lo, h, d);
+      let data = null;
+      try { ({ data } = await sv.getPanorama({ location: t, radius: Math.min(80, Math.max(20, d * 0.4)), preference: google.maps.StreetViewPreference.NEAREST, sources: [google.maps.StreetViewSource.OUTDOOR] })); } catch (e) { continue; }
+      const L = data && data.location; if (!L || !L.pano || L.pano === cur || L.pano === lastPanoId) continue;
+      const q = L.latLng, qa = q.lat(), qo = q.lng(), dd = dist(la, lo, qa, qo);
+      if (dd < 12 || angDiff(h, bearing(la, lo, qa, qo)) > 70) continue;   // 뒤로 가거나 제자리면 건너뜀
+      hit = { pano: L.pano, dd }; break;
+    }
+  } finally { gapBusy = false; }
+  if (!driveTimer) return;
+  if (!hit) { stopDrive(); toast('앞쪽 600m 안에 로드뷰가 없습니다. ← → 로 방향을 돌린 뒤 다시 출발하세요.'); return; }
+  lastPanoId = cur; teleport = true;   // 건너뛴 구간은 선으로 잇지 않음 (새 기록선)
+  pano.setPano(hit.pano); setTimeout(() => { try { pano.setPov({ heading: h, pitch: pano.getPov().pitch }); } catch (e) {} }, 300);
+  toast(`🚧 로드뷰가 없는 구간 → 앞쪽 ${Math.round(hit.dd)}m 떨어진 곳으로 건너뛰어 계속 갑니다`);
+}
 
 // 길이 휘는 곳에서 시선을 부드럽게 돌림 (멀미 줄이기)
 function turnTo(target) {
@@ -2047,7 +2073,7 @@ function setSpeed(d) {
 }
 $('bDrive').onclick = toggleDrive;
 $('bPanoDrive').onclick = toggleDrive;
-// ✂ 선 끊기 (지도 오른쪽 클릭 · 로드뷰 오른쪽 아래 ✂ 단추): 그리는 중이면 다음 점부터 새 선, 아니면 다음 걸음부터 새 기록선
+// ✂ 선 끊기 (로드뷰 오른쪽 아래 ✂ 단추): 그리는 중이면 다음 점부터 새 선, 아니면 다음 걸음부터 새 기록선
 function cutLine() {
   if (typeof drawing !== 'undefined' && drawing) { drawNewPiece(); return; }
   forceSeg = true; updateRecChip(); toast('✂ 선을 끊었습니다 · 다음 걸음부터 새 기록선');
@@ -5274,14 +5300,14 @@ function initMapControls() {
   const cross = document.createElement('div'); cross.id = 'mapCross'; map.getDiv().appendChild(cross);   // 지도 가운데 + 표시
   initBoxSelect();
   let vzT = 0, vzLast = map.getZoom(); map.addListener('zoom_changed', () => { clearTimeout(vzT); vzT = setTimeout(() => { const z = map.getZoom(); if ((z >= 13) !== (vzLast >= 13) || (z >= 15) !== (vzLast >= 15) || z < 13) drawVids(); vzLast = z; }, 250); });
-  // 🖱 지도 오른쪽 클릭 = 선을 직전 점과 끊기 (✏️ 그리는 중: 다음 점부터 새 선 · 기록 중: 다음 걸음부터 새 기록선) · Shift+오른쪽 = ▶ 영상 점
+  // 🖱 지도 오른쪽 클릭 = ▶ 출발 / ⏸ 정지 (✏️ 그리는 중: 다음 점부터 새 선) · Shift+오른쪽 = ▶ 영상 점
   let vRc = 0, shiftDown = false;
   addEventListener('keydown', e => { if (e.key === 'Shift') shiftDown = true; }); addEventListener('keyup', e => { if (e.key === 'Shift') shiftDown = false; }); addEventListener('blur', () => { shiftDown = false; });
   map.addListener('rightclick', e => {
     vRc = Date.now(); if (boxMode || !e.latLng) return;
     if (drawing) { drawNewPiece(); return; }
     if ((e.domEvent && e.domEvent.shiftKey) || shiftDown) { vidMenu(e.latLng); return; }
-    cutLine();
+    toggleDrive(); toast(driveTimer ? '▶ 출발 (오른쪽 버튼 한 번 더 = 정지)' : '⏸ 정지 (오른쪽 버튼 한 번 더 = 출발)');
   });
   map.getDiv().addEventListener('contextmenu', e => { setTimeout(() => { if (Date.now() - vRc < 500 || boxMode) return; if (drawing) { drawNewPiece(); return; } const r = map.getDiv().getBoundingClientRect(), q = pxToLL(e.clientX - r.left, e.clientY - r.top); if (q) vidMenu(new google.maps.LatLng(q[0], q[1])); }, 80); });   // 폰: 길게 누르기
   drawVids();
