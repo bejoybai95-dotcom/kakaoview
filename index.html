@@ -337,7 +337,7 @@
   <div id="pano"></div>
   <button id="bPanoCut" title="선 끊기: 지금 선을 직전 점과 끊고 다음부터 새 선 (지도 오른쪽 클릭과 같음)"><span class="dI">✂</span><span class="dT">끊기</span></button>
   <button id="bPanoDrive" title="자동 전진 출발/정지 (스페이스)"><span class="dI">▶</span><span class="dT">출발</span></button>
-  <div id="panoBtns"><button id="bPanoFs" title="로드뷰 전체화면 / 원래대로 (단축키 F · 버튼·☰ 메뉴는 그대로)">⛶</button><button id="bPanoShot" title="지금 화면 캡처 (C)">📷</button><button id="bPanoPoi" title="역사 명소 표시 켜기/끄기 (위키백과)">📜</button><button id="bPanoSeg" title="기록 새로 시작: 빨간 기록선을 여기서 끊고, 다음 걸음부터 새 선으로">✂</button><button id="bPanoRUndo" title="방금 기록된 길 한 걸음 되돌리기 (누를 때마다 한 점씩)">↶</button><button id="bPanoLay" title="배치 바꾸기">⇆</button><button id="bAllFs" title="앱 전체를 꽉 찬 화면으로 (주소창·탭 숨김)">⤢</button><button id="bDock" title="따로 띄운 지도를 닫고 다시 붙이기">🗺</button><button id="bMenu" title="메뉴 열기/닫기 (국가명·자동 전진·캡처·GPX …)">☰</button></div>
+  <div id="panoBtns"><button id="bPanoFs" title="로드뷰 전체화면 / 원래대로 (단축키 F · 버튼·☰ 메뉴는 그대로)">⛶</button><button id="bPanoShot" title="지금 화면 캡처 (C)">📷</button><button id="bPanoPoi" title="역사 명소 표시 켜기/끄기 (위키백과)">📜</button><button id="bPanoTalk" title="🔊 명소 소리 설명 켜기/끄기 · 명소·▶영상 점 가까이(약 50m) 가면 간단한 설명을 읽어 줍니다">🔇</button><button id="bPanoSeg" title="기록 새로 시작: 빨간 기록선을 여기서 끊고, 다음 걸음부터 새 선으로">✂</button><button id="bPanoRUndo" title="방금 기록된 길 한 걸음 되돌리기 (누를 때마다 한 점씩)">↶</button><button id="bPanoLay" title="배치 바꾸기">⇆</button><button id="bAllFs" title="앱 전체를 꽉 찬 화면으로 (주소창·탭 숨김)">⤢</button><button id="bDock" title="따로 띄운 지도를 닫고 다시 붙이기">🗺</button><button id="bMenu" title="메뉴 열기/닫기 (국가명·자동 전진·캡처·GPX …)">☰</button></div>
   <div id="floatBar"><b>🗺 지도 창</b><label><input type="checkbox" id="fFollow" checked> 🎯 따라가기</label><label><input type="checkbox" id="fCover"> 파란 선(로드뷰 있는 길)</label><small>지도를 누르면 그 자리로 로드뷰가 이동 (✏️ 그리기 중에는 노선 점 찍기)</small></div>
   <div id="hud"><span class="chip" id="chipDrive"><button type="button" class="cdB" id="cdSlow" title="느리게 (End 키)">🐢</button><span class="cdT" id="cdT" title="눌러서 출발 / 정지 (스페이스바)">⏸ 정지</span><button type="button" class="cdB" id="cdFast" title="빠르게 (Home 키)">🐇</button></span><span class="chip" id="chipVisit">-</span><span class="chip" id="chipFill" hidden title="폰에서 📷로 기록한 곳(사진 없음)을 PC 로드뷰로 같은 자리·같은 방향에서 찍어 채웁니다 · 크롬이 '이 탭 공유'를 한 번 물어요"></span><span class="chip" id="chipHere" title="지금 위치 (나라는 앱 안 국경으로 자동, 도시는 로드뷰 설명에서)"></span><span class="chip" id="chipPoi" title="눌러서 요약 보기"></span></div>
   <div id="poiCard"></div>
@@ -1148,6 +1148,7 @@ window.initApp = async function () {
   });
   initRoutes().then(() => setTimeout(syncInit, 1500));
   poiOn = lsGet('kvt_poi') !== '0'; $('bPanoPoi').classList.toggle('on', poiOn); $('bPanoPoi').onclick = () => setPoiOn(!poiOn);
+  talkOn = lsGet('kvt_talk') === '1'; paintTalk(); $('bPanoTalk').onclick = () => setTalkOn(!talkOn);
   initMapControls();
   map.addListener('dragstart', holdFollow); map.addListener('drag', holdFollow);   // 끄는 동안만 잠깐 멈춤 (따라가기 체크는 그대로)
   $('oCover').onchange = () => coverage.setMap($('oCover').checked ? map : null);
@@ -1186,8 +1187,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-24d';
-const APP_BUILD = '261224_0041';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-24e';
+const APP_BUILD = '261224_0104';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
@@ -1493,9 +1494,10 @@ function setPoiOn(on) {
   if (on) { poiLast = null; poiCheck(); }
 }
 async function poiCheck() {
-  if (!poiOn || FLOAT || !pano || !pano.getPosition()) return;
+  if (!(poiOn || talkOn) || FLOAT || !pano || !pano.getPosition()) return;
   const p = pano.getPosition(), lat = p.lat(), lng = p.lng();
-  poiNear(lat, lng);
+  if (poiOn) poiNear(lat, lng);
+  if (talkOn) talkNear(lat, lng);
   if (poiBusy || (poiLast && dist(lat, lng, poiLast[0], poiLast[1]) < 250)) return;
   poiBusy = true; poiLast = [lat, lng];
   try {
@@ -1510,7 +1512,8 @@ async function poiCheck() {
     });
     if (fresh.length) fsend({ t: 'poi', on: poiOn, list: fresh });
     if (poiMk.size > 400) [...poiMk.keys()].slice(0, poiMk.size - 400).forEach(k => { poiMk.get(k).setMap(null); poiMk.delete(k); });
-    poiNear(lat, lng);
+    if (poiOn) poiNear(lat, lng);
+    if (talkOn) talkNear(lat, lng);
   } catch (e) { console.warn('📜', e); poiLast = null; }
   finally { poiBusy = false; }
 }
@@ -1545,11 +1548,62 @@ function poiBuild(o, onClose) {
   };
   (async () => {
     try {
-      if (!o.sum) { const r = await fetch(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, '_'))}`); const j = await r.json(); o.sum = { ex: (j.extract || '').split(/(?<=[.。!?])\s/).slice(0, 3).join(' '), img: j.thumbnail && j.thumbnail.source }; }
+      await poiSum(o);
       el.querySelector('.pcBody').innerHTML = `${o.sum.img ? `<img src="${esc(o.sum.img)}" alt="">` : ''}${esc(o.sum.ex) || '요약이 없습니다.'}`;
     } catch (e) { el.querySelector('.pcBody').textContent = '요약을 불러오지 못했습니다. 📖 위키백과를 눌러 보세요.'; }
   })();
   return el;
+}
+async function poiSum(o) {   // 위키백과 요약 (처음 세 문장) · 한 번 받으면 기억
+  if (o.sum) return o.sum;
+  const lang = o.ko ? 'ko' : 'en', title = o.ko || o.en;
+  const r = await fetch(`https://${lang}.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, '_'))}`); const j = await r.json();
+  o.sum = { ex: (j.extract || '').split(/(?<=[.。!?])\s/).slice(0, 3).join(' '), img: j.thumbnail && j.thumbnail.source, lang };
+  return o.sum;
+}
+// ---------- 🔊 명소 소리 설명: 📜 명소나 ▶ 영상 점 가까이(약 50m) 가면 크롬 읽어 주기로 간단한 설명 ----------
+let talkOn = false; const talkDone = new Set(), talkQ = []; let talkNow = false;
+function paintTalk() { const b = $('bPanoTalk'); if (!b) return; b.textContent = talkOn ? '🔊' : '🔇'; b.classList.toggle('on', talkOn); }
+function setTalkOn(on) {
+  if (on && !('speechSynthesis' in window)) { toast('이 브라우저는 소리 읽기를 지원하지 않습니다 (크롬을 써 주세요)'); return; }
+  talkOn = on; lsSet('kvt_talk', on ? '1' : '0'); paintTalk();
+  if (!on) { talkQ.length = 0; talkNow = false; try { speechSynthesis.cancel(); } catch (e) {} toast('🔇 명소 소리 설명 끔'); return; }
+  say('명소 소리 설명을 켰습니다.', 'ko');   // 이 한 번의 클릭으로 크롬이 소리를 허락함
+  toast('🔊 명소 소리 설명 켬 · 📜 명소나 ▶ 영상 점 가까이(약 50m) 가면 읽어 드립니다');
+  poiLast = null; poiCheck();
+}
+function say(text, lang, onEnd) {
+  try {
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = lang === 'en' ? 'en-US' : 'ko-KR'; u.rate = 1.0;
+    const vs = speechSynthesis.getVoices(), v = vs.find(x => x.lang && x.lang.toLowerCase().startsWith(lang === 'en' ? 'en' : 'ko')); if (v) u.voice = v;
+    u.onend = u.onerror = () => { if (onEnd) onEnd(); };
+    speechSynthesis.speak(u);
+  } catch (e) { if (onEnd) onEnd(); }
+}
+function talkNear(lat, lng) {
+  if (!talkOn || FLOAT) return;
+  const near = [];
+  shots.forEach(sh => { if (!isVid(sh) || !sh.memo) return; const k = 'v' + sh.lat.toFixed(5) + ',' + sh.lng.toFixed(5); if (talkDone.has(k)) return; const d = dist(lat, lng, sh.lat, sh.lng); if (d <= 50) near.push({ k, d, name: sh.memo, text: sh.note || '', lang: 'ko' }); });
+  poiAll.forEach(o => { const k = 'p' + o.id; if (talkDone.has(k)) return; const d = dist(lat, lng, o.lat, o.lng); if (d <= 60) near.push({ k, d, o, name: o.name }); });
+  near.sort((a, b) => a.d - b.d);
+  for (const it of near) {   // 같은 이름(영상 점과 명소가 겹침)은 한 번만
+    if (talkQ.some(q => q.name === it.name)) { talkDone.add(it.k); continue; }
+    talkDone.add(it.k); talkQ.push(it);
+  }
+  talkNext();
+}
+async function talkNext() {
+  if (talkNow || !talkQ.length || !talkOn) return;
+  talkNow = true; const it = talkQ.shift();
+  let text = it.text || '', lang = it.lang || 'ko';
+  if (it.o) { try { const sm = await poiSum(it.o); text = (sm.ex || '').split(/(?<=[.。!?])\s/).slice(0, 2).join(' '); lang = sm.lang; } catch (e) { text = ''; } }   // 간단히: 두 문장
+  if (!talkOn) { talkNow = false; return; }
+  text = text.replace(/\([^)]*\)/g, '').replace(/\s+/g, ' ').trim(); if (text.length > 260) text = text.slice(0, 260).replace(/[^.。!?]*$/, '') || text.slice(0, 260);
+  const c = $('chipPoi'); if (c) { c.textContent = `🔊 ${it.name}`; c.onclick = it.o ? () => poiOpen(it.o) : null; poiChipUntil = Date.now() + 8000; clearTimeout(poiChipT); poiChipT = setTimeout(() => { c.textContent = ''; }, 8000); }
+  const done = () => { talkNow = false; setTimeout(talkNext, 600); };
+  if (lang === 'en') say(it.name, 'ko', () => text ? say(text, 'en', done) : done());
+  else say(text ? `${it.name}. ${text}` : it.name, 'ko', done);
 }
 function poiOpen(o) {   // 로드뷰 위 이름표를 눌렀을 때: 로드뷰 쪽 카드
   const card = $('poiCard'); card.innerHTML = ''; card.appendChild(poiBuild(o, () => { card.style.display = 'none'; })); card.style.display = 'block';
