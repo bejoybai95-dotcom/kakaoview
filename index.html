@@ -1090,6 +1090,7 @@ else {
 
 // ---------- 본 화면 ----------
 let teleport = true;   // 다음 위치 변화가 순간이동(지도 클릭·검색 등)이면 true → 선을 끊음
+let segExtra = [];
 let map, pano, coverage, posMarker, segLines = new Map(), interval = 2000, driveTimer = null, turnAnim = null, lastPanoId = null;
 
 window.initApp = async function () {
@@ -1175,8 +1176,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-23w';
-const APP_BUILD = '261223_2259';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-23x';
+const APP_BUILD = '261223_2308';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
@@ -1443,7 +1444,7 @@ async function initFloat() {
     else if (m.t === 'poiOn') { poiOn = m.on; poiMk.forEach(mk => mk.setMap(m.on ? map : null)); if (!m.on && poiIw) poiIw.close(); }
     else if (m.t === 'h') { const ic = posMarker.getIcon(); ic.rotation = m.h; posMarker.setIcon(ic); }
     else if (m.t === 'pt') { pts.push(m.p); addToTrail(m.p); }
-    else if (m.t === 'set') { if (m.k === 'shots') drawShots(); else if (m.k === 'layers' || m.k === 'segMeta') loadLay().then(() => { drawAllTrails(); drawShots(); }); }
+    else if (m.t === 'set') { if (m.k === 'shots') drawShots(); else if (m.k === 'layers' || m.k === 'segMeta') (m.k === 'segMeta' ? new Promise(r => setTimeout(r, 500)).then(loadData) : Promise.resolve()).then(loadLay).then(() => { buildSegPts(); drawAllTrails(); drawShots(); }); }
     else if (m.t === 'mstate') { st = m; const c = st.curId || null; if ((curRoute && curRoute.id) !== c) { curRoute = c ? { id: c } : null; drawAllTrails(); } render(); }
     else if (m.t === 'fit') { const b = new google.maps.LatLngBounds(); m.pts.forEach(p => b.extend({ lat: p[0], lng: p[1] })); map.fitBounds(b); $('fFollow').checked = false; }
   };
@@ -1831,6 +1832,13 @@ function onMove() {
   record(lat, lng, jumped);
 }
 
+// 새 기록선 번호: 지금 있는 어떤 선과도 겹치지 않게 (겹치면 멀리 있는 옛 선에 이어 붙어 직선이 생김)
+function nextSeg() {
+  let mx = meta.seg || 0;
+  for (const k of segPts.keys()) if (+k > mx) mx = +k;
+  for (const k in segMeta) if (+k > mx) mx = +k;
+  return mx + 1;
+}
 function record(lat, lng, jumped) {
   const AL = layerOf(activeLayer);
   if (AL && AL.locked) { forceSeg = true; updateRecChip(); return; }   // 잠긴 레이어: 기록 안 함
@@ -1839,8 +1847,8 @@ function record(lat, lng, jumped) {
   if (last) {
     const d = dist(last[0], last[1], lat, lng);
     if (d < MIN_STEP) return;   // 레이어를 바꿨으면(forceSeg) 다음에 실제로 움직일 때 새 토막
-    if (jumped || d > JUMP || forceSeg) { meta.seg++; fresh = true; }
-  } else { meta.seg++; fresh = true; }
+    if (jumped || d > JUMP || forceSeg || last[3] !== meta.seg) { meta.seg = nextSeg(); fresh = true; }
+  } else { meta.seg = nextSeg(); fresh = true; }
   forceSeg = false;
   if (fresh || !segMeta[meta.seg]) {   // 새 토막: ◉ 레이어에, 이름은 '나라_도시'(로드뷰 설명 + 앱 안 나라 경계 → 추가 요청 없음)
     const sg = meta.seg;
@@ -1952,7 +1960,7 @@ const lineStyle = { strokeColor: '#e8352f', strokeOpacity: 0.9, strokeWeight: 5,
 let floatCourseClick = null;
 function drawAllTrails() {
   for (const l of segLines.values()) l.setMap(null);
-  segLines.clear();
+  segLines.clear(); segExtra.forEach(l => l.setMap(null)); segExtra = [];
   if (!map) return;
   for (const [seg, a] of segPts) {
     const m = segMeta[seg]; if (m && m.del) continue;
@@ -1960,11 +1968,15 @@ function drawAllTrails() {
     if (curRoute && curRoute.id === 's' + seg) continue;
     if (typeof layerEd !== 'undefined' && layerEd && L && L.id === layerEd.lid && m && !m.del) continue;
     if (ctyF() && !ptsInCty(m && m.pts ? m.pts : a, ctyF())) continue;   // 🌍 나라별 보기
-    const path = (m && m.pts ? m.pts : a).map(p => ({ lat: p[0], lng: p[1] }));
-    const pl = new google.maps.Polyline({ map, path, strokeColor: L ? L.color : lineStyle.strokeColor, strokeOpacity: 0.85, strokeWeight: 3 * LW(L), clickable: true, zIndex: LW(L) > 1 ? 12 : 10 });
-    pl.addListener('click', e => (FLOAT ? floatCourseClick && floatCourseClick('s' + seg, e) : courseClick('s' + seg, e)));
-    pl.__cid = 's' + seg; pl.__w = 3 * LW(L); pl.__o = 0.85;
-    segLines.set(seg, pl);
+    // 기록선은 멀리 떨어진 두 점(순간이동·다른 기기 기록·예전 기록)을 절대 직선으로 잇지 않음: 그 자리에서 나눠 그림
+    const src = m && m.pts ? m.pts : a, gap = m && m.pts ? 300 : JUMP, pieces = [[]];
+    src.forEach((p, i) => { if (i && dist(src[i - 1][0], src[i - 1][1], p[0], p[1]) > gap) pieces.push([]); pieces[pieces.length - 1].push({ lat: p[0], lng: p[1] }); });
+    pieces.forEach((path, k) => {
+      const pl = new google.maps.Polyline({ map, path, strokeColor: L ? L.color : lineStyle.strokeColor, strokeOpacity: 0.85, strokeWeight: 3 * LW(L), clickable: true, zIndex: LW(L) > 1 ? 12 : 10 });
+      pl.addListener('click', e => (FLOAT ? floatCourseClick && floatCourseClick('s' + seg, e) : courseClick('s' + seg, e)));
+      pl.__cid = 's' + seg; pl.__w = 3 * LW(L); pl.__o = 0.85;
+      if (k === pieces.length - 1) segLines.set(seg, pl); else segExtra.push(pl);
+    });
   }
 }
 function addToTrail(p) {
@@ -1972,6 +1984,8 @@ function addToTrail(p) {
   const m = segMeta[p[3]]; if (m && (m.pts || m.del)) return;
   const l = segLines.get(p[3]);
   if (!l) { drawAllTrails(); return; }
+  const q = a[a.length - 2];
+  if (q && dist(q[0], q[1], p[0], p[1]) > JUMP) { drawAllTrails(); return; }   // 멀리 떨어진 점: 새 조각으로 다시 그림
   l.getPath().push(new google.maps.LatLng(p[0], p[1]));
 }
 function updateStats() {
@@ -3274,7 +3288,7 @@ function selectLines(bx, add) {
 }
 function hiliteLines() {
   const S = new Set(selLines);
-  layerLines.concat([...segLines.values()]).forEach(pl => { if (!pl.__cid) return; const on = S.has(pl.__cid); pl.setOptions({ strokeWeight: on ? Math.max(8, pl.__w + 4) : pl.__w, strokeOpacity: on ? 1 : pl.__o, zIndex: on ? 30 : undefined }); });
+  layerLines.concat([...segLines.values()], segExtra).forEach(pl => { if (!pl.__cid) return; const on = S.has(pl.__cid); pl.setOptions({ strokeWeight: on ? Math.max(8, pl.__w + 4) : pl.__w, strokeOpacity: on ? 1 : pl.__o, zIndex: on ? 30 : undefined }); });
 }
 function showLineSel() {
   const on = selLines.length > 0; $('lineSel').classList.toggle('on', on); if (!on) return;
