@@ -216,19 +216,24 @@
   body.stack #hud { left: 50%; top: 8px; }
   /* 로드뷰 위 버튼(▶ 자동 전진 · 📷 캡처 · ⇆ 배치) — 구글 전체화면 버튼 아래 */
   #panoBtns { position: absolute; top: 10px; right: calc(var(--side) + 10px); z-index: 5; display: flex; flex-direction: column; gap: 8px; }
-  #panoBtns { max-height: calc(100% - 170px); flex-wrap: wrap-reverse; align-content: flex-start; pointer-events: none; } #panoBtns > * { pointer-events: auto; }   /* 아래쪽은 ▶ 큰 버튼 자리 */   /* 화면이 낮으면 버튼이 옆 줄로 */
-  body.stack #panoBtns { right: 10px; top: 48px; max-height: calc(var(--top) - 130px); }   /* 폰: 위쪽 표시줄 아래부터 */
+  #panoBtns { max-height: calc(100% - 300px); flex-wrap: wrap-reverse; align-content: flex-start; pointer-events: none; } #panoBtns > * { pointer-events: auto; }   /* 아래쪽은 ▶ 큰 버튼 자리 */   /* 화면이 낮으면 버튼이 옆 줄로 */
+  @media (pointer: coarse) { #panoBtns { max-height: calc(100% - 180px); } }   /* 폰: ✂·▶ 작은 단추 두 개 자리 */
+  body.stack #panoBtns { right: 10px; top: 48px; max-height: calc(var(--top) - 210px); }   /* 폰: 위쪽 표시줄 아래부터 */
   #panoBtns button { width: 40px; height: 40px; border: 0; border-radius: 4px; padding: 0; background: rgba(20,22,30,.72); color: #fff; font-size: 18px; cursor: pointer; }
   #panoBtns button.on { background: #1a73e8; }
-  body.shooting #panoBtns, body.shooting #bPanoDrive { visibility: hidden; }
+  body.shooting #panoBtns, body.shooting #bPanoDrive, body.shooting #bPanoCut { visibility: hidden; }
   /* ▶ 자동 전진: 로드뷰 오른쪽 아래 큰 버튼 (다른 버튼의 약 3배) */
   #bPanoDrive { width: 120px; height: 120px; margin: 0 14px 14px 0; border: 3px solid rgba(255,255,255,.9); border-radius: 50%; background: rgba(26,115,232,.88); color: #fff; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; box-shadow: 0 4px 16px rgba(0,0,0,.4); font-family: sans-serif; padding: 0; touch-action: manipulation; }
   #bPanoDrive .dI { font-size: 52px; line-height: 1; } #bPanoDrive .dT { font-size: 16px; font-weight: 700; }
   #bPanoDrive.on { background: rgba(217,48,37,.9); }
   #bPanoDrive:active { transform: scale(.96); }
-  #app > #bPanoDrive { display: none; }   /* 로드뷰가 준비되면 그 안 오른쪽 아래로 옮김 */
+  #bPanoCut { width: 120px; height: 120px; margin: 0 14px 12px 0; border: 3px solid rgba(255,255,255,.9); border-radius: 50%; background: rgba(232,89,12,.88); color: #fff; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; box-shadow: 0 4px 16px rgba(0,0,0,.4); font-family: sans-serif; padding: 0; touch-action: manipulation; }
+  #bPanoCut .dI { font-size: 52px; line-height: 1; } #bPanoCut .dT { font-size: 16px; font-weight: 700; } #bPanoCut:active { transform: scale(.96); }
+  #panoBR { display: flex; flex-direction: column; align-items: flex-end; }
+  #app > #bPanoDrive, #app > #bPanoCut { display: none; }   /* 로드뷰가 준비되면 그 안 오른쪽 아래로 옮김 */
   @media (pointer: coarse) {   /* 폰·태블릿(손가락): 작고 투명한 ▶만 (펼친 폴드처럼 좌우 배치여도) */
   #bPanoDrive { width: 68px; height: 68px; margin: 0 8px 8px 0; border-width: 2px; background: transparent !important; border-color: rgba(255,255,255,.45); box-shadow: none; text-shadow: 0 1px 4px rgba(0,0,0,.75) !important; } #bPanoDrive.on { background: transparent !important; } #bPanoDrive .dI { font-size: 34px !important; } #bPanoDrive .dT { display: none; }
+  #bPanoCut { width: 68px; height: 68px; margin: 0 8px 8px 0; border-width: 2px; background: transparent !important; border-color: rgba(255,255,255,.45); box-shadow: none; text-shadow: 0 1px 4px rgba(0,0,0,.75); } #bPanoCut .dI { font-size: 30px; } #bPanoCut .dT { display: none; }
   }
   .shotMemo.kmemo { position: static; transform: translateX(16px); }
   .shotMemo { position: absolute; transform: translateY(-50%); cursor: pointer; color: #1d2433; font: bold 12px/1.4 sans-serif; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 3px 8px; border-radius: 12px;
@@ -250,7 +255,7 @@
   body.pRight.stack #map { min-height: 0; }
   /* 📱 폰 캡처 화면: 로드뷰만 꽉 차게 + 주소·좌표 글씨 띠 → 사용자가 폰 캡처(갤러리 저장) */
   body.phoneShot #pano { position: fixed !important; inset: 0 !important; right: 0 !important; bottom: 0 !important; width: auto !important; height: auto !important; max-height: none !important; transform: none !important; z-index: 2147483000; background: #000; }
-  body.phoneShot #panoWrap > button, body.phoneShot #panoBtns, body.phoneShot #bPanoDrive, body.phoneShot #hud, body.phoneShot #toast, body.phoneShot #shareNow { display: none !important; }
+  body.phoneShot #panoWrap > button, body.phoneShot #panoBtns, body.phoneShot #bPanoDrive, body.phoneShot #bPanoCut, body.phoneShot #hud, body.phoneShot #toast, body.phoneShot #shareNow { display: none !important; }
   #psStamp, #psTap, #psHint { display: none; }
   body.phoneShot #psStamp { display: flex; position: fixed; left: 0; right: 0; bottom: 0; z-index: 2147483001; align-items: center; gap: 10px;
     padding: 9px 12px calc(9px + env(safe-area-inset-bottom)); background: rgba(0,0,0,.62); color: #fff; font: 13px/1.45 sans-serif; }
@@ -322,6 +327,7 @@
 
 <div id="app">
   <div id="pano"></div>
+  <button id="bPanoCut" title="선 끊기: 지금 선을 직전 점과 끊고 다음부터 새 선 (지도 오른쪽 클릭과 같음)"><span class="dI">✂</span><span class="dT">끊기</span></button>
   <button id="bPanoDrive" title="자동 전진 출발/정지 (스페이스)"><span class="dI">▶</span><span class="dT">출발</span></button>
   <div id="panoBtns"><button id="bPanoFs" title="로드뷰 전체화면 / 원래대로 (버튼·☰ 메뉴는 그대로)">⛶</button><button id="bPanoShot" title="지금 화면 캡처 (C)">📷</button><button id="bPanoPoi" title="역사 명소 표시 켜기/끄기 (위키백과)">📜</button><button id="bPanoSeg" title="기록 새로 시작: 빨간 기록선을 여기서 끊고, 다음 걸음부터 새 선으로">✂</button><button id="bPanoRUndo" title="방금 기록된 길 한 걸음 되돌리기 (누를 때마다 한 점씩)">↶</button><button id="bPanoLay" title="배치 바꾸기">⇆</button><button id="bAllFs" title="앱 전체를 꽉 찬 화면으로 (주소창·탭 숨김)">⤢</button><button id="bDock" title="따로 띄운 지도를 닫고 다시 붙이기">🗺</button><button id="bMenu" title="메뉴 열기/닫기 (국가명·자동 전진·캡처·GPX …)">☰</button></div>
   <div id="floatBar"><b>🗺 지도 창</b><label><input type="checkbox" id="fFollow" checked> 🎯 따라가기</label><label><input type="checkbox" id="fCover"> 파란 선(로드뷰 있는 길)</label><small>지도를 누르면 그 자리로 로드뷰가 이동 (✏️ 그리기 중에는 노선 점 찍기)</small></div>
@@ -1106,7 +1112,7 @@ window.initApp = async function () {
     fullscreenControl: false, motionTracking: false, motionTrackingControl: false, showRoadLabels: true
   });
   map.setStreetView(pano);   // 지도의 노란 사람 아이콘이 이 로드뷰를 움직임
-  if (!FLOAT && google.maps.ControlPosition) pano.controls[google.maps.ControlPosition.RIGHT_BOTTOM].push($('bPanoDrive'));   // ▶ 큰 버튼: 로드뷰 오른쪽 아래
+  if (!FLOAT && google.maps.ControlPosition) { const br = document.createElement('div'); br.id = 'panoBR'; br.append($('bPanoCut'), $('bPanoDrive')); pano.controls[google.maps.ControlPosition.RIGHT_BOTTOM].push(br); }   // ✂ 끊기 + ▶ 큰 버튼: 로드뷰 오른쪽 아래 (끊기가 바로 위)   // ▶ 큰 버튼: 로드뷰 오른쪽 아래
   if (q.get('pano')) { pano.setPano(q.get('pano'), start); pano.setPov(startPov); }
   coverage = new google.maps.StreetViewCoverageLayer();
 
@@ -1169,8 +1175,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-23s';
-const APP_BUILD = '261223_2234';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-23t';
+const APP_BUILD = '261223_2240';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
@@ -2018,8 +2024,15 @@ function setSpeed(d) {
 }
 $('bDrive').onclick = toggleDrive;
 $('bPanoDrive').onclick = toggleDrive;
+// ✂ 선 끊기 (지도 오른쪽 클릭 · 로드뷰 오른쪽 아래 ✂ 단추): 그리는 중이면 다음 점부터 새 선, 아니면 다음 걸음부터 새 기록선
+function cutLine() {
+  if (typeof drawing !== 'undefined' && drawing) { drawNewPiece(); return; }
+  forceSeg = true; updateRecChip(); toast('✂ 선을 끊었습니다 · 다음 걸음부터 새 기록선');
+}
+$('bPanoCut').onclick = e => { e.preventDefault(); e.stopPropagation(); if (FLOAT) return; cutLine(); };
+$('bPanoCut').addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); cutLine(); }, true);
 // 🖱 로드뷰 위에서 마우스 오른쪽 버튼 = 출발 / 정지 (누를 때마다 바뀜)
-$('pano').addEventListener('contextmenu', e => { if (FLOAT) return; e.preventDefault(); e.stopPropagation(); toggleDrive(); toast(driveTimer ? '▶ 출발 (오른쪽 버튼 한 번 더 = 정지)' : '⏸ 정지 (오른쪽 버튼 한 번 더 = 출발)'); }, true);
+$('pano').addEventListener('contextmenu', e => { if (FLOAT) return; if (e.target.closest && e.target.closest('#bPanoCut')) { e.preventDefault(); e.stopPropagation(); cutLine(); return; } e.preventDefault(); e.stopPropagation(); toggleDrive(); toast(driveTimer ? '▶ 출발 (오른쪽 버튼 한 번 더 = 정지)' : '⏸ 정지 (오른쪽 버튼 한 번 더 = 출발)'); }, true);
 $('bPanoDrive').addEventListener('contextmenu', e => { e.preventDefault(); e.stopPropagation(); toggleDrive(); }, true);
 $('bFast').onclick = () => setSpeed(-SPEED_STEP);
 $('bSlow').onclick = () => setSpeed(SPEED_STEP);
@@ -5242,7 +5255,7 @@ function initMapControls() {
     vRc = Date.now(); if (boxMode || !e.latLng) return;
     if (drawing) { drawNewPiece(); return; }
     if ((e.domEvent && e.domEvent.shiftKey) || shiftDown) { vidMenu(e.latLng); return; }
-    forceSeg = true; updateRecChip(); toast('✂ 선을 끊었습니다 · 다음 걸음부터 새 기록선 (Shift+오른쪽 클릭 = ▶ 영상 점)');
+    cutLine();
   });
   map.getDiv().addEventListener('contextmenu', e => { setTimeout(() => { if (Date.now() - vRc < 500 || boxMode) return; if (drawing) { drawNewPiece(); return; } const r = map.getDiv().getBoundingClientRect(), q = pxToLL(e.clientX - r.left, e.clientY - r.top); if (q) vidMenu(new google.maps.LatLng(q[0], q[1])); }, 80); });   // 폰: 길게 누르기
   drawVids();
