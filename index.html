@@ -182,6 +182,14 @@
 
   /* 로드뷰 위 안내 */
   #hud { position: absolute; top: 12px; left: calc((100% - var(--side)) / 2); transform: translateX(-50%); z-index: 5; display: flex; gap: 8px; pointer-events: none; }
+  #chipDrive { pointer-events: auto; display: inline-flex; align-items: center; gap: 2px; padding: 3px 4px; }
+  @media (max-width: 760px) { #hud { flex-wrap: wrap; justify-content: center; width: max-content; max-width: calc(100% - 16px); row-gap: 6px; } }   /* 좁은 화면: 칩이 화면 밖으로 안 나가게 두 줄로 */
+  #chipDrive .cdT { cursor: pointer; padding: 3px 8px; border-radius: 999px; }
+  #chipDrive .cdT:hover { background: rgba(255,255,255,.15); }
+  #chipDrive .cdB { all: unset; cursor: pointer; font-size: 15px; line-height: 1; padding: 4px 7px; border-radius: 999px; }
+  #chipDrive .cdB:hover { background: rgba(255,255,255,.22); }
+  #chipDrive .cdB:active { transform: scale(.9); }
+  #chipDrive.on { background: rgba(26,115,232,.9); }
   .chip { padding: 6px 12px; border-radius: 999px; font-weight: 700; font-size: 13px; color: #fff; background: rgba(20,22,30,.78); box-shadow: 0 2px 8px rgba(0,0,0,.3); white-space: nowrap; }
   #chipVisit.new { background: rgba(22,128,61,.9); }
   #chipVisit.old { background: rgba(214,104,0,.95); }
@@ -331,7 +339,7 @@
   <button id="bPanoDrive" title="자동 전진 출발/정지 (스페이스)"><span class="dI">▶</span><span class="dT">출발</span></button>
   <div id="panoBtns"><button id="bPanoFs" title="로드뷰 전체화면 / 원래대로 (단축키 F · 버튼·☰ 메뉴는 그대로)">⛶</button><button id="bPanoShot" title="지금 화면 캡처 (C)">📷</button><button id="bPanoPoi" title="역사 명소 표시 켜기/끄기 (위키백과)">📜</button><button id="bPanoSeg" title="기록 새로 시작: 빨간 기록선을 여기서 끊고, 다음 걸음부터 새 선으로">✂</button><button id="bPanoRUndo" title="방금 기록된 길 한 걸음 되돌리기 (누를 때마다 한 점씩)">↶</button><button id="bPanoLay" title="배치 바꾸기">⇆</button><button id="bAllFs" title="앱 전체를 꽉 찬 화면으로 (주소창·탭 숨김)">⤢</button><button id="bDock" title="따로 띄운 지도를 닫고 다시 붙이기">🗺</button><button id="bMenu" title="메뉴 열기/닫기 (국가명·자동 전진·캡처·GPX …)">☰</button></div>
   <div id="floatBar"><b>🗺 지도 창</b><label><input type="checkbox" id="fFollow" checked> 🎯 따라가기</label><label><input type="checkbox" id="fCover"> 파란 선(로드뷰 있는 길)</label><small>지도를 누르면 그 자리로 로드뷰가 이동 (✏️ 그리기 중에는 노선 점 찍기)</small></div>
-  <div id="hud"><span class="chip" id="chipDrive">⏸ 정지</span><span class="chip" id="chipVisit">-</span><span class="chip" id="chipFill" hidden title="폰에서 📷로 기록한 곳(사진 없음)을 PC 로드뷰로 같은 자리·같은 방향에서 찍어 채웁니다 · 크롬이 '이 탭 공유'를 한 번 물어요"></span><span class="chip" id="chipHere" title="지금 위치 (나라는 앱 안 국경으로 자동, 도시는 로드뷰 설명에서)"></span><span class="chip" id="chipPoi" title="눌러서 요약 보기"></span></div>
+  <div id="hud"><span class="chip" id="chipDrive"><button type="button" class="cdB" id="cdSlow" title="느리게 (End 키)">🐢</button><span class="cdT" id="cdT" title="눌러서 출발 / 정지 (스페이스바)">⏸ 정지</span><button type="button" class="cdB" id="cdFast" title="빠르게 (Home 키)">🐇</button></span><span class="chip" id="chipVisit">-</span><span class="chip" id="chipFill" hidden title="폰에서 📷로 기록한 곳(사진 없음)을 PC 로드뷰로 같은 자리·같은 방향에서 찍어 채웁니다 · 크롬이 '이 탭 공유'를 한 번 물어요"></span><span class="chip" id="chipHere" title="지금 위치 (나라는 앱 안 국경으로 자동, 도시는 로드뷰 설명에서)"></span><span class="chip" id="chipPoi" title="눌러서 요약 보기"></span></div>
   <div id="poiCard"></div>
   <div id="vidCard"><div class="vcTop"><div><b class="vcName"></b> <small class="vcLay"></small></div><div><button class="vcRen" title="이름 바꾸기">✏️</button><button class="vcGoSv" title="여기로 로드뷰">🚶</button><button class="vcDelPt" title="이 점 지우기">🗑</button><button class="vcX" title="닫기">✖</button></div></div>
     <div class="vcPlayer"></div><div class="vcList"></div>
@@ -1178,8 +1186,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-24c';
-const APP_BUILD = '261224_0030';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-24d';
+const APP_BUILD = '261224_0041';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
@@ -2056,7 +2064,9 @@ function showDrive() {
   $('bDrive').textContent = on ? '⏸ 정지' : '▶ 자동 전진';
   $('bPanoDrive').querySelector('.dI').textContent = on ? '⏸' : '▶'; $('bPanoDrive').querySelector('.dT').textContent = on ? '정지' : '출발'; $('bPanoDrive').classList.toggle('on', on);
   $('speed').textContent = (interval / 1000).toFixed(1) + '초';
-  $('chipDrive').textContent = on ? `${rf ? '🚲 노선 따라' : '▶ 자동 전진'} · ${(interval / 1000).toFixed(1)}초마다` : (rf ? '🚲 노선 따라 · 정지' : '⏸ 정지');
+  $('cdT').textContent = (on ? (rf ? '🚲 노선 따라' : '▶ 자동 전진') : (rf ? '🚲 노선 · 정지' : '⏸ 정지')) + ` · ${(interval / 1000).toFixed(1)}초마다`;
+  $('chipDrive').classList.toggle('on', on);
+  $('cdSlow').style.opacity = interval >= SPEED_MAX ? .35 : 1; $('cdFast').style.opacity = interval <= SPEED_MIN ? .35 : 1;
 }
 function startDrive() {
   stopDrive(); lastPanoId = null;
@@ -2073,6 +2083,11 @@ function setSpeed(d) {
 }
 $('bDrive').onclick = toggleDrive;
 $('bPanoDrive').onclick = toggleDrive;
+// 위쪽 주행 칩: 🐢 느리게 · 가운데 글자 = 출발/정지 · 🐇 빠르게 (한 번에 0.2초씩)
+$('cdT').onclick = e => { e.stopPropagation(); toggleDrive(); };
+$('cdSlow').onclick = e => { e.stopPropagation(); if (interval >= SPEED_MAX) { toast(`🐢 가장 느린 속도입니다 (${SPEED_MAX / 1000}초마다)`); return; } setSpeed(SPEED_STEP); };
+$('cdFast').onclick = e => { e.stopPropagation(); if (interval <= SPEED_MIN) { toast(`🐇 가장 빠른 속도입니다 (${SPEED_MIN / 1000}초마다)`); return; } setSpeed(-SPEED_STEP); };
+['cdSlow', 'cdFast', 'cdT'].forEach(id => $(id).addEventListener('contextmenu', e => e.stopPropagation(), true));
 // ✂ 선 끊기 (로드뷰 오른쪽 아래 ✂ 단추): 그리는 중이면 다음 점부터 새 선, 아니면 다음 걸음부터 새 기록선
 function cutLine() {
   if (typeof drawing !== 'undefined' && drawing) { drawNewPiece(); return; }
