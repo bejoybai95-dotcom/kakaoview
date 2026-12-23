@@ -33,6 +33,11 @@
                box-shadow: 0 6px 18px rgba(0,0,0,.15); display: none; max-height: 260px; overflow-y: auto; }
   #searchRes div { padding: 8px 10px; cursor: pointer; border-bottom: 1px solid #eef0f4; font-size: 13px; }
   #searchRes div:hover { background: #eef4ff; }
+  #searchRes div { display: flex; align-items: center; gap: 6px; } #searchRes div span { flex: 1; } #searchRes .sw { flex: none; border: 1px solid #e03131; color: #e03131; background: #fff; border-radius: 12px; font-size: 12px; padding: 2px 8px; cursor: pointer; font-weight: bold; }
+  #searchWant { border: 1px solid #e03131 !important; color: #e03131; background: #fff; font-weight: bold; white-space: nowrap; }
+  #edgeWarn { margin: 6px 0; padding: 8px 10px; background: #fff4e5; border: 1px solid #f59f00; border-radius: 8px; font-size: 13px; color: #7a4100; } #edgeWarn button { margin-left: 6px; }
+  #quotaLine { margin: 2px 0 6px; font-size: 12px; color: #667085; } #quotaLine.hi { color: #c92a2a; font-weight: bold; }
+  #cityBox label { display: flex; gap: 6px; align-items: baseline; padding: 3px 0; border-bottom: 1px solid #f0f2f5; font-size: 13px; } #cityBox label small { color: #888; }
   #splitter { position: absolute; top: 0; bottom: 0; right: calc(var(--side) - 4px); width: 9px; cursor: col-resize; z-index: 15;
               background: transparent; touch-action: none; }
   #splitter::after { content: ''; position: absolute; top: 50%; left: 2px; width: 5px; height: 56px; margin-top: -28px; border-radius: 3px; background: rgba(255,255,255,.75); box-shadow: 0 0 4px rgba(0,0,0,.5); }
@@ -331,6 +336,7 @@
     <div id="searchBar">
       <input id="searchIn" placeholder="장소 이름 또는 좌표 (예: 도쿄타워 / 34.163025, 131.450094)" autocomplete="off">
       <button id="searchGo" title="검색">🔍</button>
+      <button id="searchWant" hidden title="방금 찾은 곳을 ◉ 레이어의 '📌 가고 싶은 곳'으로 넣고, 앨범에서 ★ 즐겨찾기로 표시합니다">★ 넣기</button>
       <div id="searchRes"></div>
     </div>
     <div id="map"></div>
@@ -353,6 +359,8 @@
         <label><input type="checkbox" id="oBike"> 🚲 자전거 길 보기</label>
       </div>
       <div class="row" id="rCtyRow"><label for="rCty" title="고른 나라 안의 선·📷만 지도에 보이고, 지도는 그 나라 전체에·로드뷰는 한가운데로 갑니다 (레이어 파일은 그대로)">🌍 나라별 보기</label> <select id="rCty"><option value="">모든 나라</option></select><span id="curLayer" title="지금 기록·그리기·캡처가 들어가는 레이어 (누르면 레이어 목록 열기·닫기)"></span></div>
+      <div id="edgeWarn" hidden>⚠ 지금 <b>엣지(Edge)</b>에서 열려 있습니다. 기록·사진 정보는 브라우저마다 따로 저장돼서, 평소 쓰시는 <b>크롬</b>의 기록은 여기 없습니다. 크롬에서 여세요. <button id="edgeX">닫기</button></div>
+      <div id="quotaLine" hidden title="카카오 지도 하루 한도(Map loads per day). 이 브라우저에서 앱·영상 창을 연 횟수만 셉니다 — 다른 기기·브라우저에서 연 것은 안 셉니다"></div>
       <details class="route" id="routeBox">
         <summary>🗂 레이어</summary>
         <div id="editBar">
@@ -381,7 +389,7 @@
         <span style="display:none"><button id="bGpx"></button><button id="bGpxIn"></button><button id="bGpxMerge"></button><button id="bViewClear"></button>
           <input type="file" id="gpxIn" accept=".gpx" hidden><input type="file" id="gpxMergeIn" accept=".gpx" multiple hidden></span>
         <div class="layTitle"><small>(◉ 고른 레이어에 기록·그리기·캡처가 들어감 · ☑ 보이기 · 💾 레이어 저장)</small></div>
-        <div class="row"><button id="bSaveAll" title="바뀐 레이어를 모두 파일로 저장 (Ctrl+S)">💾 전체 저장</button><button id="bSync" title="GitHub로 다른 기기와 맞추기 (설정은 기록 보관 · 설정)">☁ 맞추기</button><button id="bRNew" title="◉ 레이어에 그리기: 지도를 누를 때마다 점이 이어지고, 다시 누르면 끝·저장">✏️ 그리기</button><button id="bLEdit" title="◉ 레이어의 선을 모두 고치기: 점을 끌어 옮기고 ✔ 수정 완료">🔧 고치기</button><button id="bLNew">＋ 새 레이어</button><button id="bLMerge" title="여러 레이어를 골라 한 레이어로 합치기">🔗 합치기</button><button id="bLOpen" title="GPX 파일을 새 레이어로 열기 (원래 이름·설명을 기억했다가 수정본으로 저장)">📂 GPX 열기</button><button id="bRScan" title="바탕화면 앱 폴더의 코스 폴더에 있는 레이어 파일(GPX)을 다시 읽기">📂 코스 폴더 다시 읽기</button>
+        <div class="row"><button id="bSaveAll" title="바뀐 레이어를 모두 파일로 저장 (Ctrl+S)">💾 전체 저장</button><button id="bSync" title="GitHub로 다른 기기와 맞추기 (설정은 기록 보관 · 설정)">☁ 맞추기</button><button id="bRNew" title="◉ 레이어에 그리기: 지도를 누를 때마다 점이 이어지고, 다시 누르면 끝·저장">✏️ 그리기</button><button id="bLEdit" title="◉ 레이어의 선을 모두 고치기: 점을 끌어 옮기고 ✔ 수정 완료">🔧 고치기</button><button id="bLNew">＋ 새 레이어</button><button id="bLMerge" title="여러 레이어를 골라 한 레이어로 합치기">🔗 합치기</button><button id="bCityGuide" title="도시 이름을 넣으면 위키백과의 이름난 명소를 골라 🎬 영상 점으로 깔아 줍니다 (영상은 점마다 유튜브 찾기로)">🎬 도시 영상 가이드</button><button id="bLOpen" title="GPX 파일을 새 레이어로 열기 (원래 이름·설명을 기억했다가 수정본으로 저장)">📂 GPX 열기</button><button id="bRScan" title="바탕화면 앱 폴더의 코스 폴더에 있는 레이어 파일(GPX)을 다시 읽기">📂 코스 폴더 다시 읽기</button>
           <input type="file" id="layIn" accept=".gpx,application/gpx+xml,application/xml,text/xml" multiple hidden></div>
         <div id="lineSel"><b id="lsTxt"></b><button id="lsDel">🗑 지우기</button><select id="lsMove"><option value="">↪ 다른 레이어로</option></select><button id="lsJoin" title="가까운 끝끼리 이어 한 선으로">🔗 한 선으로 잇기</button><button id="lsClr">✖ 선택 풀기</button></div>
         <div id="rList"></div>
@@ -1125,6 +1133,8 @@ window.initApp = async function () {
   $('oCover').onchange = () => coverage.setMap($('oCover').checked ? map : null);
   $('oFollow').onchange = () => { if ($('oFollow').checked && pano.getPosition()) map.panTo(pano.getPosition()); };
   if (window.__appInitHook) window.__appInitHook();   // 카카오 앱이 덧붙이는 준비
+  try { paintQuota(true); } catch (e) {}
+  try { if (!FLOAT && /\bEdg\//.test(navigator.userAgent) && sessionStorage.getItem('kvt_edgeX') !== '1') $('edgeWarn').hidden = false; } catch (e) {}
   if (!FLOAT && /^(edit|del|fav)$/.test(new URLSearchParams(BOOT_Q).get('memo') || '')) setTimeout(async () => {   // 앨범의 ✏️ 메모 고치기
     const qq = new URLSearchParams(BOOT_Q), la = +qq.get('lat'), lo = +qq.get('lng');
     // 기록이 늦게 불러와질 수 있으니 최대 20초까지 기다리며 찾기 (좌표가 가장 가까운 사진, 약 3m 안)
@@ -1150,7 +1160,7 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-23f';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
+const APP_VER = '2026-12-23h';   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
 const fsend = m => { try { if (FCH) FCH.postMessage(m); } catch (e) {} };
@@ -1551,6 +1561,81 @@ async function pinPlace() {   // 📌 이 장소를 ◉ 레이어의 기록으�
   shots.push(rec); await saveShots(); addShotMarker(rec); markLayer(capL.id);
   toast(`📌 '${memo || '장소'}' 를 '${capL.name}' 레이어에 기록했습니다`);
 }
+// ---------- ★ 가고 싶은 곳 (검색한 곳을 기록으로 · 앨범에서 ★ · 나중에 PC로 채우기로 사진) ----------
+let lastFound = null;
+async function wantPlace(lat, lng, name) {
+  if (FLOAT) { toast('본 창에서 해 주세요'); return; }
+  const memo = cleanName(name || '').slice(0, 60) || '가고 싶은 곳';
+  if (shots.some(x => x.want && Math.abs(x.lat - lat) < 1e-5 && Math.abs(x.lng - lng) < 1e-5)) { toast(`이미 넣은 곳입니다 · ${memo}`); return; }
+  const d = new Date(), when = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  const capL = layerOf(activeLayer) || layers[0], country = countryAt(lat, lng) || '';
+  const rec = { lat: +lat, lng: +lng, when, addr: country, memo, file: '', page: null, pano: null, heading: 0, pitch: 0, inFolder: false, want: true, fav: true, layer: capL.id, dev: DEV };
+  shots.push(rec); await saveShots(); markLayer(capL.id);
+  toast(`★ '${memo}' 을(를) '${capL.name}' 레이어의 📌 가고 싶은 곳에 넣었습니다 · 앨범에서 ★로 보이고, 📷 PC로 채우기를 누르면 로드뷰 사진도 생깁니다`);
+}
+// ---------- 🗺 지도 하루 한도 (이 브라우저에서 지도를 불러온 횟수) ----------
+const MAP_LIMIT = () => +(lsGet('kvt_mapLimit') || 150);
+const ptDay = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles' }).format(new Date());
+function mapLoadCount(add) {
+  let o = {}; try { o = JSON.parse(lsGet('kvt_mapLoads') || '{}') || {}; } catch (e) {}
+  if (o.d !== ptDay()) o = { d: ptDay(), n: 0 };
+  if (add) { o.n++; lsSet('kvt_mapLoads', JSON.stringify(o)); }
+  return o.n;
+}
+function paintQuota(add) {
+  if (window.kakao && window.kakao.maps) return;   // 카카오 앱은 한도가 넉넉해 표시 안 함
+  const n = mapLoadCount(add), L = MAP_LIMIT(), el = $('quotaLine'); if (!el) return;
+  el.hidden = false; el.classList.toggle('hi', n >= L - 10);
+  el.textContent = `🗺 오늘 지도 불러오기 (이 브라우저) ${n} / ${L}회 · 한국 시간 오후 5시쯤 0으로`;
+  if (add && n >= L - 10) toast(n >= L ? `🗺 오늘 지도 한도(${L}회)를 다 썼을 수 있습니다 · 화면이 반전되면 한국 시간 오후 5시 이후에 다시 여세요` : `🗺 오늘 지도를 ${n}회 불러왔습니다 (한도 ${L}회) · F5·새 창을 아껴 주세요`);
+}
+// ---------- 🎬 도시 영상 가이드: 위키백과에서 이름난 명소 → 🎬 영상 점 ----------
+async function wikiJson(lang, q) { const r = await fetch(`https://${lang}.wikipedia.org/w/api.php?format=json&origin=*&` + q); if (!r.ok) throw new Error('위키백과 ' + r.status); return r.json(); }
+async function cityGuide() {
+  if (FLOAT) { toast('본 창에서 해 주세요'); return; }
+  const city = (prompt('도시 이름 (예: 두브로브니크, 빈, 교토)', '') || '').trim(); if (!city) return;
+  toast(`🎬 '${city}' 명소를 위키백과에서 찾는 중…`);
+  let lang = 'ko', c = null;
+  for (const lg of ['ko', 'en']) {
+    try {
+      const j = await wikiJson(lg, `action=query&prop=coordinates&redirects=1&titles=${encodeURIComponent(city)}`);
+      const pg = Object.values(j.query.pages || {})[0];
+      if (pg && pg.coordinates) { c = pg.coordinates[0]; lang = lg; break; }
+      const sj = await wikiJson(lg, `action=query&list=search&srlimit=1&srsearch=${encodeURIComponent(city)}`);
+      const t = sj.query.search[0] && sj.query.search[0].title;
+      if (t) { const j2 = await wikiJson(lg, `action=query&prop=coordinates&titles=${encodeURIComponent(t)}`); const p2 = Object.values(j2.query.pages || {})[0]; if (p2 && p2.coordinates) { c = p2.coordinates[0]; lang = lg; break; } }
+    } catch (e) { console.warn(e); }
+  }
+  if (!c) { alert(`'${city}'의 위치를 위키백과에서 찾지 못했습니다. 이름을 바꿔 보세요 (예: 영어 이름).`); return; }
+  let items = [];
+  for (const lg of lang === 'ko' ? ['ko', 'en'] : ['en']) {
+    try {
+      const j = await wikiJson(lg, `action=query&generator=geosearch&ggscoord=${c.lat}|${c.lon}&ggsradius=10000&ggslimit=50&prop=coordinates|pageviews|description&pvipdays=30`);
+      Object.values(j.query && j.query.pages || {}).forEach(pg => {
+        if (!pg.coordinates) return;
+        const v = Object.values(pg.pageviews || {}).reduce((a, b) => a + (b || 0), 0), q2 = pg.coordinates[0];
+        if (items.some(x => Math.abs(x.lat - q2.lat) < 0.0008 && Math.abs(x.lng - q2.lon) < 0.0008)) return;
+        items.push({ name: pg.title, desc: pg.description || '', lat: q2.lat, lng: q2.lon, v, lg });
+      });
+      if (items.length >= 15) break;
+    } catch (e) { console.warn(e); }
+  }
+  items = items.filter(x => x.name.replace(/\s*\(.*\)$/, '') !== city).sort((a, b) => b.v - a.v).slice(0, 25);
+  if (!items.length) { alert('근처 명소를 찾지 못했습니다.'); return; }
+  const ok = await askBox(`<b>🎬 '${esc(city)}' 영상 가이드</b><div style="font-size:12px;color:#666;margin:4px 0">위키백과에서 많이 본 순서입니다. 만들 곳만 고르세요 (도시 중심 10km 안)</div>
+    <div id="cityBox" style="max-height:50vh;overflow:auto">${items.map((x, i) => `<label><input type="checkbox" data-i="${i}" ${i < 15 ? 'checked' : ''}> <span><b>${esc(x.name)}</b> <small>${esc(x.desc)}${x.lg === 'en' ? ' · 영어 위키' : ''}</small></span></label>`).join('')}</div>`, '고른 곳으로 만들기');
+  if (!ok) return;
+  // askBox 는 닫히면서 지워지므로 체크 상태는 닫히기 전에 기록 → 아래에서 다시 읽음
+  const pick = cityPick.splice(0).map(i => items[i]).filter(Boolean);
+  if (!pick.length) { toast('고른 곳이 없습니다'); return; }
+  const L = addLayer(`🎬 ${cleanName(city)} 영상 가이드`, '#e53935'); await saveLayers();
+  const d = new Date(), when = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+  pick.forEach(x => shots.push({ lat: +x.lat, lng: +x.lng, when, addr: countryAt(x.lat, x.lng) || '', memo: cleanName(x.name.replace(/\s*\(.*\)$/, '')).slice(0, 60), file: '', inFolder: false, vlinks: [], layer: L.id, dir: L.name, dev: DEV }));
+  await saveShots(); markLayer(L.id); drawVids(); renderRoutes();
+  fitMiddle(pick.map(x => [+x.lat, +x.lng]), L.name);
+  toast(`🎬 '${L.name}' 레이어에 명소 ${pick.length}곳을 만들었습니다 · 지도의 ▶를 누르면 유튜브·블로그 찾기 단추가 있습니다`);
+}
+const cityPick = [];
 // ---------- ▶ 영상·블로그 링크 점 (지도에 빨간 ▶ · 누르면 링크 목록) ----------
 // 점 = shots 의 한 기록 + vlinks: [{u, kind:'yt'|'web', id, title, ch, t(초), by:'ai'|'me', star}] → 레이어·GitHub 맞추기·GPX 그대로
 const isVid = sh => !!(sh && sh.vlinks);
@@ -2043,7 +2128,7 @@ function askBox(html, okLabel, danger) {
     bg.innerHTML = `<div style="background:#fff;color:#222;border-radius:12px;padding:16px 18px;width:min(460px,92vw);box-shadow:0 8px 30px rgba(0,0,0,.35);font:14px/1.6 'Malgun Gothic',sans-serif">${html}
       <div style="text-align:right;margin-top:14px"><button data-no style="padding:6px 14px;margin-right:6px">취소</button><button data-ok style="padding:6px 18px;background:${danger ? '#c92a2a' : '#1a73e8'};color:#fff;border:0;border-radius:6px">${okLabel}</button></div></div>`;
     document.body.appendChild(bg);
-    const end = v => { bg.remove(); document.removeEventListener('keydown', kd, true); done(v); };
+    const end = v => { if (v) { cityPick.length = 0; bg.querySelectorAll('#cityBox input:checked').forEach(c => cityPick.push(+c.dataset.i)); } bg.remove(); document.removeEventListener('keydown', kd, true); done(v); };
     const kd = e => { if (e.key === 'Escape') { e.stopPropagation(); end(false); } };
     document.addEventListener('keydown', kd, true);
     bg.querySelector('[data-ok]').onclick = () => end(true);
@@ -2168,7 +2253,7 @@ async function capture() {
 // ---------- 📱 → 📷 폰에서 기록한 곳(사진 없음)을 PC에서 같은 자리·같은 방향으로 찍어 채우기 ----------
 //   버튼 한 번 + 크롬 '이 탭 공유' 허락 한 번으로 쌓인 곳을 차례로 찍음. 기록 선은 남기지 않음.
 let noRecord = false, fillBusy = false;
-const phoneTodo = () => shots.filter(sh => sh.phone && !sh.photo && !isVid(sh) && isFinite(sh.lat) && isFinite(sh.lng));
+const phoneTodo = () => shots.filter(sh => (sh.phone || (sh.want && !sh.file)) && !sh.photo && !isVid(sh) && isFinite(sh.lat) && isFinite(sh.lng));
 function updFillChip() {
   const c = $('chipFill'); if (!c) return;
   const n = (!FLOAT && navigator.mediaDevices && navigator.mediaDevices.getDisplayMedia && FS_OK) ? phoneTodo().length : 0;
@@ -2367,6 +2452,7 @@ function albumClient() {
   function save() { lsSet(LS_FAV, JSON.stringify(favs)); lsSet(LS_TH, JSON.stringify(themes)); lsSet(LS_CUR, cur); }
   var g = document.querySelector('.grid'), figs = [].slice.call(g.children), bs = document.querySelectorAll('.sort button[data-s]');
   function meta(f) { var d = f.dataset; return { memo: d.memo, addr: d.addr, when: d.when, lat: d.lat, lng: d.lng, g: d.g, t: Date.now() }; }
+  figs.forEach(function (f) { var k = f.dataset.key, a = f.dataset.alt; if (a && a !== k && favs[a] && !favs[k]) { favs[k] = favs[a]; delete favs[a]; } });
   // 앱에서 예전에 켠 즐겨찾기를 한 번만 옮겨 옴
   var imp = jget(LS_IMP, {});
   figs.forEach(function (f) { var k = f.dataset.key; if (f.dataset.appfav === '1' && !imp[k]) { imp[k] = 1; setFav(f, DEF, true); } });
@@ -2434,9 +2520,20 @@ function albumClient() {
   var rad = document.querySelector('.rad'), radIn = rad.querySelector('input'), radOn = false;
   radIn.value = lsGet('albumRad') || '30';
   function radKm() { var r = parseFloat(radIn.value); return isFinite(r) && r > 0 ? r : 30; }
+  // ----- # 태그 (메모 속 #야경 #맛집) -----
+  var tagSel = '', tagRow = document.querySelector('.tagrow');
+  function tagsOf(f) { return (f.dataset.memo.match(/#[^\s#]+/g) || []); }
+  function buildTags() {
+    var cnt = {}; figs.forEach(function (f) { tagsOf(f).forEach(function (t) { cnt[t] = (cnt[t] || 0) + 1; }); });
+    var ts = Object.keys(cnt).sort(function (a, b) { return cnt[b] - cnt[a] || a.localeCompare(b, 'ko'); });
+    if (!ts.length) { tagRow.hidden = true; return; }
+    tagRow.hidden = false;
+    tagRow.innerHTML = '# 태그: ' + ts.map(function (t) { return '<button data-t="' + esc(t) + '">' + esc(t) + ' <small>' + cnt[t] + '</small></button>'; }).join('');
+    [].forEach.call(tagRow.querySelectorAll('button'), function (b) { b.onclick = function () { tagSel = tagSel === b.dataset.t ? '' : b.dataset.t; [].forEach.call(tagRow.querySelectorAll('button'), function (x) { x.classList.toggle('on', x.dataset.t === tagSel); }); vis(); }; });
+  }
   function vis() {
     var n = 0;
-    figs.forEach(function (f) { var ok = (!favOnly || isFav(f)) && (!(radOn && ctr) || km(f) <= radKm() + 1e-9); f.style.display = ok ? '' : 'none'; if (ok) n++; });
+    figs.forEach(function (f) { var ok = (!favOnly || isFav(f)) && (!(radOn && ctr) || km(f) <= radKm() + 1e-9) && (!tagSel || tagsOf(f).indexOf(tagSel) >= 0); f.style.display = ok ? '' : 'none'; if (ok) n++; });
     rad.querySelector('.on1').classList.toggle('on', radOn); rad.querySelector('.cnt').textContent = radOn ? n + '장' : '';
     shareB.textContent = '📄 보이는 ' + n + '장으로 공유 파일 만들기';
   }
@@ -2497,7 +2594,8 @@ function albumClient() {
   }
   function page(t, items, srcOf, note) {
     var cards = items.map(function (s, i) {
-      return '<figure><a href="' + esc(s.g) + '" target="_blank"><img src="' + srcOf(s, i) + '" loading="lazy"></a><figcaption>' +
+      var im = srcOf(s, i);
+      return '<figure><a href="' + esc(s.g) + '" target="_blank">' + (im ? '<img src="' + im + '" loading="lazy">' : '<div style="height:150px;display:flex;align-items:center;justify-content:center;background:#e8eef9;color:#1d2433;font-size:15px">📌 가고 싶은 곳 · 지도에서 보기</div>') + '</a><figcaption>' +
         (s.memo ? '📝 <b>' + esc(s.memo) + '</b><br>' : '') + '<b>' + esc(s.addr || s.when) + '</b>' + (s.addr ? ' · ' + esc(s.when) : '') +
         '<br>📍 ' + esc(s.lat) + ', ' + esc(s.lng) + (s.note ? ' · <b style="color:#e8590c">' + esc(s.note) + '</b>' : '') + '<br><a href="' + esc(s.g) + '" target="_blank">카카오맵 로드뷰에서 이 장면 열기 ↗</a></figcaption></figure>';
     }).join('');
@@ -2521,6 +2619,7 @@ function albumClient() {
       var ks = keys.filter(function (k) { return favs[k].th[t]; });
       for (var i = 0; i < ks.length; i++) {
         var k = ks[i], fn = k.slice(k.lastIndexOf('/') + 1);
+        if (/^p:/.test(k)) { got.push(Object.assign({ key: k, file: '' }, favs[k])); continue; }
         try {
           var src = await readFile(root, k), same = false;
           try { same = (await (await out.getFileHandle(fn)).getFile()).size === src.size; } catch (e) {}
@@ -2529,11 +2628,11 @@ function albumClient() {
         } catch (e) { miss++; }
       }
       got.sort(function (a, b) { return (a.memo || '\uffff').localeCompare(b.memo || '\uffff', 'ko', { numeric: true }); });
-      await writeFile(out, t + ' 앨범.html', page(t, got, function (s) { return esc(encodeURIComponent(s.file)); }, '사진을 누르면 카카오맵에서 그 장소가 열립니다 (이 폴더째 보내면 받는 사람도 볼 수 있음)'));
+      await writeFile(out, t + ' 앨범.html', page(t, got, function (s) { return s.file ? esc(encodeURIComponent(s.file)) : ''; }, '사진을 누르면 카카오맵에서 그 장소가 열립니다 (이 폴더째 보내면 받는 사람도 볼 수 있음)'));
       await writeFile(out, t + ' 목록.json', JSON.stringify({ theme: t, items: got.map(function (s) { var o = {}; for (var x in s) if (x !== 'src' && x !== 'th') o[x] = s[x]; return o; }) }, null, 1));
       cb.textContent = '📁 「' + t + '」 공유 파일 만드는 중…';
       var data = [];
-      for (var j = 0; j < got.length; j++) { try { data.push(await smallJpeg(got[j].src)); } catch (e) { data.push(''); } }
+      for (var j = 0; j < got.length; j++) { try { data.push(got[j].src ? await smallJpeg(got[j].src) : ''); } catch (e) { data.push(''); } }
       await writeFile(top, '★ ' + t + ' (공유용 한 파일).html', page(t, got, function (s, i) { return data[i]; }, '사진을 누르면 카카오맵에서 그 장소가 열립니다'));
       rep.push('「' + t + '」 ' + got.length + '장 (새로 복사 ' + n + ')');
     }
@@ -2546,7 +2645,7 @@ function albumClient() {
   shareB.onclick = async function () {
     var vf = figs.filter(function (f) { return f.style.display !== 'none'; });
     if (!vf.length) { alert('보이는 사진이 없습니다.'); return; }
-    var t = (favOnly ? cur : (document.body.dataset.name || '사진')) + (radOn && ctr ? ' - ' + ctr.name + ' 반경 ' + radKm() + 'km' : '');
+    var t = (favOnly ? cur : (document.body.dataset.name || '사진')) + (tagSel ? ' ' + tagSel : '') + (radOn && ctr ? ' - ' + ctr.name + ' 반경 ' + radKm() + 'km' : '');
     t = t.replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
     var root; try { root = await capRoot(); } catch (e) { if (e.name !== 'AbortError') alert('폴더를 열지 못했습니다: ' + e.message); return; }
     if (!root) return;
@@ -2555,6 +2654,7 @@ function albumClient() {
     for (var i = 0; i < vf.length; i++) {
       var f = vf[i], it = meta(f);
       if (radOn && ctr) { var d = km(f); it.note = f === ctr.f ? '📍 기준 사진' : '기준에서 ' + (d < 1 ? Math.round(d * 1000) + 'm' : d.toFixed(1) + 'km'); }
+      if (/^p:/.test(f.dataset.key)) { data.push(''); items.push(it); continue; }
       try { data.push(await smallJpeg(await readFile(root, f.dataset.key))); items.push(it); } catch (e) { miss++; }
     }
     var top = await root.getDirectoryHandle('★ 즐겨찾기', { create: true }), name = '★ ' + t + ' (공유용).html';
@@ -2577,18 +2677,37 @@ function albumClient() {
     }
     save(); all(); alert('목록 파일 ' + tn + '개에서 ★ 표시 ' + n + '개를 되살렸습니다.');
   };
+  // ----- 🔍 사진 크게 보기 (← → 넘기기 · Esc 닫기) -----
+  var lb = document.createElement('div'); lb.className = 'lb'; lb.hidden = true;
+  lb.innerHTML = '<div class="lbIn"><img><div class="lbCap"></div><div class="lbBar"><button data-l="p">◀ 이전</button><span class="lbN"></span><button data-l="n">다음 ▶</button> <a class="lbG" target="_blank">카카오맵에서 이 장면 ↗</a> <button data-l="f" class="lbF"></button> <button data-l="x">✖ 닫기</button></div></div>';
+  document.body.appendChild(lb);
+  var lbF = null;
+  function lbList() { return [].slice.call(g.children).filter(function (f) { return f.style.display !== 'none' && f.querySelector('img'); }); }
+  function lbShow(f) {
+    lbF = f; var L = lbList(), i = L.indexOf(f), d = f.dataset;
+    lb.querySelector('img').src = f.querySelector('img').getAttribute('src');
+    lb.querySelector('.lbCap').innerHTML = (d.memo ? '📝 <b>' + esc(d.memo) + '</b> · ' : '') + esc(d.addr || '') + (d.when ? ' · ' + esc(d.when) : '');
+    lb.querySelector('.lbN').textContent = (i + 1) + ' / ' + L.length;
+    lb.querySelector('.lbG').href = d.g; lb.querySelector('.lbF').textContent = isFav(f) ? '★ ' + cur + ' 해제' : '☆ ' + cur;
+    lb.hidden = false;
+  }
+  function lbStep(k) { var L = lbList(); if (!L.length) return; var i = L.indexOf(lbF); lbShow(L[(i + k + L.length) % L.length]); }
+  lb.onclick = function (e) { var a = e.target.dataset && e.target.dataset.l; if (e.target === lb || a === 'x') lb.hidden = true; else if (a === 'p') lbStep(-1); else if (a === 'n') lbStep(1); else if (a === 'f') { setFav(lbF, cur, !isFav(lbF)); save(); all(); lbShow(lbF); } };
+  document.addEventListener('keydown', function (e) { if (lb.hidden) return; if (e.key === 'Escape') lb.hidden = true; else if (e.key === 'ArrowLeft') lbStep(-1); else if (e.key === 'ArrowRight') lbStep(1); });
+  figs.forEach(function (f) { var im = f.querySelector('img'); if (im) im.onclick = function (e) { e.preventDefault(); lbShow(f); }; });
+  buildTags();
   all();
   run(lsGet('albumSort') || 'memo');
 }
 async function writeAlbum(dir, src0, isRoot, title, fname) {
-  const list = (src0 || shots).filter(sh => !isVid(sh) && (isOwnShot(sh) ? (sh.inFolder !== false || sh.phone) : !!photoGot(sh))).map(sh => { const g = !isOwnShot(sh) && photoGot(sh); return g ? { ...sh, phone: false, file: g.fn, dir: g.dir } : sh; }).slice().reverse();
+  const list = (src0 || shots).filter(sh => !isVid(sh) && (sh.want || (isOwnShot(sh) ? (sh.inFolder !== false || sh.phone) : !!photoGot(sh)))).map(sh => { const g = !isOwnShot(sh) && photoGot(sh); return g ? { ...sh, phone: false, file: g.fn, dir: g.dir } : sh; }).slice().reverse();
   if (!list.length) return false;
   const srcOf = sh => (isRoot && sh.dir ? encodeURIComponent(sh.dir) + '/' : '') + encodeURIComponent(sh.file);
   const up = isRoot ? 1 : 2;
   const cards = list.map((sh, i) => `
-  <figure data-i="${i}" data-key="${esc((sh.dir ? sh.dir + '/' : '') + (sh.file || ''))}" data-memo="${esc(sh.memo || '')}" data-addr="${esc(sh.addr || '')}" data-when="${esc(sh.when || '')}" data-g="${esc(gmapsPanoUrl(sh))}" data-lat="${(+sh.lat).toFixed(6)}" data-lng="${(+sh.lng).toFixed(6)}" data-appfav="${sh.fav ? 1 : 0}">
+  <figure data-i="${i}" data-key="${esc(sh.file && (sh.inFolder !== false) ? (sh.dir ? sh.dir + '/' : '') + sh.file : 'p:' + (+sh.lat).toFixed(6) + ',' + (+sh.lng).toFixed(6))}" data-alt="${'p:' + (+sh.lat).toFixed(6) + ',' + (+sh.lng).toFixed(6)}" data-memo="${esc(sh.memo || '')}" data-addr="${esc(sh.addr || '')}" data-when="${esc(sh.when || '')}" data-g="${esc(gmapsPanoUrl(sh))}" data-lat="${(+sh.lat).toFixed(6)}" data-lng="${(+sh.lng).toFixed(6)}" data-appfav="${sh.fav ? 1 : 0}">
     <label class="pk" title="여러 장 고르기"><input type="checkbox" class="pick"></label>
-    ${sh.phone ? `<a class="nophoto" href="${esc(gmapsPanoUrl(sh))}" target="_blank">📱 폰에서 기록한 장소<br><small>사진은 폰 갤러리에 있습니다</small></a>` : `<a href="${esc(gmapsPanoUrl(sh))}" target="_blank" title="카카오맵 로드뷰에서 이 장면 열기"><img src="${esc(srcOf(sh))}" loading="lazy" alt="${esc(sh.file)}"></a>`}
+    ${sh.phone || !sh.file || sh.inFolder === false ? `<a class="nophoto" href="${esc(gmapsPanoUrl(sh))}" target="_blank">${sh.want ? '📌 가고 싶은 곳<br><small>아직 사진 없음 · 앱의 「📷 PC로 채우기」로 로드뷰 사진을 만들 수 있습니다</small>' : '📱 폰에서 기록한 장소<br><small>사진은 폰 갤러리에 있습니다</small>'}</a>` : `<a href="${esc(gmapsPanoUrl(sh))}" target="_blank" title="카카오맵 로드뷰에서 이 장면 열기"><img src="${esc(srcOf(sh))}" loading="lazy" alt="${esc(sh.file)}"></a>`}
     <figcaption><span class="favb" hidden>★ 즐겨찾기</span> ${sh.memo ? '📝 <b>' + esc(sh.memo) + '</b>' : ''}<br><b>${esc(sh.addr || sh.when)}</b>${sh.addr ? ' · ' + esc(sh.when) : ''}<br>
       📍 ${sh.lat.toFixed(6)}, ${sh.lng.toFixed(6)}<br>
       <a href="${esc(gmapsPanoUrl(sh))}" target="_blank">카카오맵에서 열기 ↗</a> ·
@@ -2617,12 +2736,18 @@ async function writeAlbum(dir, src0, isRoot, title, fname) {
  .selbar{position:sticky;top:0;z-index:5;display:none;gap:6px;align-items:center;flex-wrap:wrap;background:#1d2433;color:#fff;padding:8px 12px;border-radius:10px;margin:0 0 12px}
  .selbar.show{display:flex} .selbar button{border:0;border-radius:6px;padding:5px 12px;font:13px "Malgun Gothic",sans-serif;cursor:pointer;background:#fff;color:#1d2433}
  .selbar .r{background:#e03131;color:#fff} .selbar .d{background:#c92a2a;color:#fff}
+ .tagrow button.on{background:#7048e8;color:#fff;border-color:#7048e8} .tagrow button small{opacity:.7}
+ .lb{position:fixed;inset:0;z-index:50;background:rgba(10,12,18,.92);display:flex;align-items:center;justify-content:center} .lb[hidden]{display:none}
+ .lbIn{max-width:96vw;max-height:96vh;display:flex;flex-direction:column;align-items:center;gap:8px} .lbIn img{max-width:96vw;max-height:80vh;object-fit:contain;border-radius:6px}
+ .lbCap{color:#fff;font-size:15px;text-align:center} .lbBar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center;color:#ccd} .lbBar button{border:0;border-radius:6px;padding:6px 14px;font:14px "Malgun Gothic",sans-serif;cursor:pointer} .lbBar a{color:#9cc3ff} .lbBar .lbF{background:#e03131;color:#fff}
+ figure img{cursor:zoom-in}
  .dist{display:block;color:#e8590c;font-weight:bold;margin-top:2px} figure.center{outline:3px solid #e8590c}
 </style></head><body data-name="${esc(title || '')}">
 <h1>📷 로드뷰 캡처 앨범${title ? ' · ' + esc(title) : ''}</h1>
-<p class="sub">사진을 누르면 카카오맵에서 그 장소·그 방향의 로드뷰가 열립니다. 모두 ${list.length}장 · 사진 왼쪽 위 칸을 체크하면 여러 장을 한꺼번에 지우거나 즐겨찾기할 수 있습니다.</p>
+<p class="sub">사진을 누르면 크게 보입니다 (← → 로 넘기기). 모두 ${list.length}장 · 사진 왼쪽 위 칸을 체크하면 여러 장을 한꺼번에 지우거나 즐겨찾기할 수 있습니다.</p>
 <div class="sort">정렬: <button data-s="memo">🔤 메모 가나다순</button><button data-s="new">🕒 최신순</button><button data-s="old">🕒 오래된순</button><button data-s="near" hidden>📍 가까운 순</button><span class="rad" hidden>· 반경 <input type="number" min="0.1" step="1" value="30" title="기준 사진에서 이 거리 안의 사진만 보기"> km <button class="on1" title="반경 거르기 켜기/끄기">반경 안만 보기</button> <b class="cnt"></b></span> <span class="hint">· 「📍 여기서 가까운 순」을 누르면 그 사진에서 가까운 순서로 늘어놓습니다</span></div>
 <div class="sort favrow">★ 주제: <select class="th" title="☆를 누르면 이 주제에 들어갑니다"></select><button data-a="newth">＋ 새 주제</button><button data-a="renth">이름 바꾸기</button><button data-a="delth">주제 지우기</button> <button data-f="fav" class="red" title="고른 주제의 사진만 보기">★ 이 주제만 보기</button> <button data-a="collect" class="red" title="주제마다 캡처화면\\★ 즐겨찾기\\주제 폴더에 사진·앨범을 모으고, 다른 사람에게 보낼 한 파일도 만듭니다">📁 주제별로 모으기·공유 파일 만들기</button><button data-a="share" class="red" title="지금 보이는 사진(주제·반경 거르기 그대로)으로 다른 사람에게 보낼 파일 하나를 만듭니다">📄 보이는 사진으로 공유 파일 만들기</button><button data-a="restore" title="크롬 데이터가 지워졌거나 다른 PC일 때, 모아 둔 목록 파일에서 ★ 표시를 되살립니다">↩ 되살리기</button></div>
+<div class="sort tagrow" hidden></div>
 <div class="selbar"><b>선택한 <span class="n">0</span>장:</b> <button data-a="fav" class="r">★ 넣기</button><button data-a="unfav">☆ 빼기</button><button data-a="del" class="d">🗑 지우기</button> <button data-a="all">보이는 사진 모두 선택</button><button data-a="none">선택 해제</button></div>
 <div class="grid">${cards}
 </div>
@@ -3971,13 +4096,13 @@ async function syncPhotosDown() {   // GitHub → PC 캡처 폴더 (맞추기 �
 }
 // 예전에 만든 앨범·사진 페이지의 '카카오뷰서광풍앱에서 열기' 주소 고치기 (한 번)
 async function fixAlbumLinksOnce() {
-  if (FLOAT || !FS_OK || lsGet('kvt_albumV') === '14') return;
+  if (FLOAT || !FS_OK || lsGet('kvt_albumV') === '15') return;
   const dir = await readyDir(); if (!dir) return;
   try {
     const root = await capRoot(dir);
     await healShotDirs(root);
     for (const sh of shots) if (sh.page && sh.dir && isOwnShot(sh)) { try { await writePhotoPage(await root.getDirectoryHandle(sh.dir), sh.page, sh); } catch (e) {} }
-    await writeAlbums(root); lsSet('kvt_albumV', '14');
+    await writeAlbums(root); lsSet('kvt_albumV', '15');
   } catch (e) { console.warn(e); }
 }
 function syncInit() {
@@ -5111,6 +5236,7 @@ document.addEventListener('fullscreenchange', () => {
 // 찾은 곳 근처 1km 안에서 가장 가까운 로드뷰로 이동 (StreetViewService = 메타데이터, 무료).
 function goTo(lat, lng, label) {
   $('searchRes').style.display = 'none';
+  lastFound = { lat, lng, name: label || '' }; $('searchWant').hidden = false;
   const ll = new google.maps.LatLng(lat, lng);
   map.setCenter(ll); map.setZoom(16);
   new google.maps.StreetViewService().getPanorama({ location: ll, radius: 1000, preference: google.maps.StreetViewPreference.NEAREST, sources: [google.maps.StreetViewSource.OUTDOOR] })
@@ -5119,6 +5245,9 @@ function goTo(lat, lng, label) {
   $('oCover').checked = true; coverage.setMap(map);
 }
 $('searchGo').onclick = doSearch;
+$('searchWant').onclick = () => { if (lastFound) wantPlace(lastFound.lat, lastFound.lng, $('searchIn').value.trim() || lastFound.name); };
+$('bCityGuide').onclick = () => cityGuide();
+$('edgeX').onclick = () => { $('edgeWarn').hidden = true; try { sessionStorage.setItem('kvt_edgeX', '1'); } catch (e) {} };
 $('searchIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doSearch(); } if (e.key === 'Escape') $('searchRes').style.display = 'none'; });
 document.addEventListener('click', e => { if (!$('searchBar').contains(e.target)) $('searchRes').style.display = 'none'; });
 
@@ -5371,8 +5500,9 @@ window.__appInitHook = () => {
 function showResults(list) {
   const box = $('searchRes'); box.innerHTML = '';
   list.slice(0, 10).forEach(r => {
-    const d = document.createElement('div'); d.textContent = r.label;
+    const d = document.createElement('div'); d.innerHTML = `<span>${esc(r.label)}</span><button class="sw" title="가고 싶은 곳으로 넣기">★</button>`;
     d.onclick = () => goTo(r.lat, r.lng, r.name);
+    d.querySelector('.sw').onclick = e => { e.stopPropagation(); wantPlace(r.lat, r.lng, r.name); };
     box.appendChild(d);
   });
   box.style.display = 'block';

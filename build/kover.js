@@ -71,8 +71,9 @@ window.__appInitHook = () => {
 function showResults(list) {
   const box = $('searchRes'); box.innerHTML = '';
   list.slice(0, 10).forEach(r => {
-    const d = document.createElement('div'); d.textContent = r.label;
+    const d = document.createElement('div'); d.innerHTML = `<span>${esc(r.label)}</span><button class="sw" title="가고 싶은 곳으로 넣기">★</button>`;
     d.onclick = () => goTo(r.lat, r.lng, r.name);
+    d.querySelector('.sw').onclick = e => { e.stopPropagation(); wantPlace(r.lat, r.lng, r.name); };
     box.appendChild(d);
   });
   box.style.display = 'block';
