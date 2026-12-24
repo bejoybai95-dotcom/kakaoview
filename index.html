@@ -1188,8 +1188,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-24k';
-const APP_BUILD = '261224_1839';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-24l';
+const APP_BUILD = '261224_1846';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
@@ -5701,15 +5701,19 @@ async function restoreFrom(f) {
     const inShots = Array.isArray(data.shots) ? data.shots.filter(s => s && !shots.some(x => x.file === s.file && x.when === s.when)) : [];
     if (!fresh.length && !inRoutes.length && !inShots.length) { toast('백업에 새로운 내용이 없습니다 (이미 모두 들어 있음)'); return; }
     if (!confirm(`새 기록 ${fresh.length.toLocaleString()}개 지점, 노선 ${inRoutes.length}개, 캡처 표시 ${inShots.length}개를 합칠까요?`)) return;
+    // 레이어 먼저 (기록선·노선이 들어갈 자리)
+    if (Array.isArray(data.layers)) { data.layers.forEach(L => { if (L && L.id && !layerOf(L.id)) layers.push(L); }); await saveLayers(); }
     if (fresh.length) {
-      const maxSeg = pts.reduce((m, p) => Math.max(m, p[3]), 0);
-      const merged = pts.concat(fresh.map(p => [+p[0], +p[1], +p[2], +p[3] + maxSeg])).sort((a, b) => a[2] - b[2] || a[3] - b[3]);
+      const off = nextSeg() - 1;   // 들여오는 기록선 번호를 지금 있는 어떤 선과도 겹치지 않게 밀어 줌
+      const inSegs = new Set(fresh.map(p => +p[3]));
+      const merged = pts.concat(fresh.map(p => [+p[0], +p[1], +p[2], +p[3] + off])).sort((a, b) => a[2] - b[2] || a[3] - b[3]);
+      // 백업의 기록선 정보(레이어·이름·나라·고친 모양)도 같은 번호로 옮겨 붙임
+      if (data.segMeta && typeof data.segMeta === 'object') for (const k in data.segMeta) if (inSegs.has(+k)) { const m = { ...data.segMeta[k] }; if (m.layer && !layerOf(m.layer)) m.layer = activeLayer; segMeta[+k + off] = m; }
+      meta.seg = Math.max(meta.seg || 0, ...[...inSegs].map(k => k + off));
       await replaceAll(merged); await loadData(); buildSegPts();
-      for (const [seg, q] of segPts) if (!segMeta[seg]) { const c = countryAt(q[0][0], q[0][1]); segMeta[seg] = { layer: activeLayer, country: c || null, name: '', t: q[0][2] }; segMeta[seg].name = uniqueName(`${c || '나라 미정'}_기록 ${new Date(q[0][2] * 1000).getMonth() + 1}/${new Date(q[0][2] * 1000).getDate()}`, activeLayer, 's' + seg); }
-      await DB.setSetting('segMeta', segMeta).catch(() => {}); markLayer(activeLayer); renderRoutes(); updateStats();
+      for (const [seg, q] of segPts) if (!segMeta[seg]) { const c = countryAt(q[0][0], q[0][1]); segMeta[seg] = { layer: activeLayer, country: c || null, name: '', t: q[0][2] }; segMeta[seg].name = uniqueName(`${c || '나라 미정'}_기록 ${new Date(q[0][2] * 1000).getMonth() + 1}/${new Date(q[0][2] * 1000).getDate()}`, activeLayer); }
+      await DB.setSetting('segMeta', segMeta).catch(() => {}); layers.forEach(L => markLayer(L.id)); drawAllTrails(); renderRoutes(); updateStats();
     }
-    if (Array.isArray(data.layers)) data.layers.forEach(L => { if (L && L.id && !layerOf(L.id)) layers.push(L); });
-    if (data.segMeta && typeof data.segMeta === 'object') { for (const k in data.segMeta) if (!segMeta[k]) segMeta[k] = data.segMeta[k]; await DB.setSetting('segMeta', segMeta).catch(() => {}); }
     inRoutes.forEach(r => { if (!r.layer || !layerOf(r.layer)) r.layer = layers[0].id; });
     if (inRoutes.length) { routes = routes.filter(x => !inRoutes.some(r => r.id === x.id)).concat(inRoutes); await saveLayers(); await saveRoutes(); [...new Set(inRoutes.map(r => r.layer))].forEach(markLayer); }
     if (inShots.length) { shots = shots.concat(inShots); await DB.setSetting('shots', shots).catch(() => {}); inShots.forEach(addShotMarker); refreshAlbum(); }
