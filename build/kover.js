@@ -86,6 +86,7 @@ function doSearch() {
     if (Math.abs(la) > 90 && Math.abs(lo) <= 90) [la, lo] = [lo, la];
     if (Math.abs(la) <= 90 && Math.abs(lo) <= 180) { goTo(la, lo, `${la.toFixed(6)}, ${lo.toFixed(6)}`); return; }
   }
+  const dm = typeof parseDMS === 'function' && parseDMS(q); if (dm) { goTo(dm[0], dm[1], `${dm[0].toFixed(6)}, ${dm[1].toFixed(6)}`); return; }   // 도·분·초 좌표
   const S = kakao.maps.services, places = new S.Places();
   places.keywordSearch(q, (res, status) => {
     if (status === S.Status.OK && res.length) {
