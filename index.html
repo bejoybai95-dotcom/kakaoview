@@ -225,7 +225,7 @@
   /* 로드뷰 위 버튼(▶ 자동 전진 · 📷 캡처 · ⇆ 배치) — 구글 전체화면 버튼 아래 */
   #panoBtns { position: absolute; top: 10px; right: calc(var(--side) + 10px); z-index: 5; display: flex; flex-direction: column; gap: 8px; }
   #panoBtns { max-height: calc(100% - 300px); flex-wrap: wrap-reverse; align-content: flex-start; pointer-events: none; } #panoBtns > * { pointer-events: auto; }   /* 아래쪽은 ▶ 큰 버튼 자리 */   /* 화면이 낮으면 버튼이 옆 줄로 */
-  @media (pointer: coarse) { #panoBtns { max-height: calc(100% - 180px); } }   /* 폰: ✂·▶ 작은 단추 두 개 자리 */
+  @media (pointer: coarse) and (max-width: 1100px) { #panoBtns { max-height: calc(100% - 180px); } }   /* 폰: ✂·▶ 작은 단추 두 개 자리 */
   body.stack #panoBtns { right: 10px; top: 48px; max-height: calc(var(--top) - 210px); }   /* 폰: 위쪽 표시줄 아래부터 */
   #panoBtns button { width: 40px; height: 40px; border: 0; border-radius: 4px; padding: 0; background: rgba(20,22,30,.72); color: #fff; font-size: 18px; cursor: pointer; }
   #panoBtns button.on { background: #1a73e8; }
@@ -239,7 +239,7 @@
   #bPanoCut .dI { font-size: 52px; line-height: 1; } #bPanoCut .dT { font-size: 16px; font-weight: 700; } #bPanoCut:active { transform: scale(.96); }
   #panoBR { display: flex; flex-direction: column; align-items: flex-end; }
   #app > #bPanoDrive, #app > #bPanoCut { display: none; }   /* 로드뷰가 준비되면 그 안 오른쪽 아래로 옮김 */
-  @media (pointer: coarse) {   /* 폰·태블릿(손가락): 작고 투명한 ▶만 (펼친 폴드처럼 좌우 배치여도) */
+  @media (pointer: coarse) and (max-width: 1100px) {   /* 폰·태블릿(손가락, 화면 폭 1100px 이하): 작고 투명한 ▶만 · 큰 터치 노트북은 PC처럼 (펼친 폴드처럼 좌우 배치여도) */
   #bPanoDrive { width: 68px; height: 68px; margin: 0 8px 8px 0; border-width: 2px; background: transparent !important; border-color: rgba(255,255,255,.45); box-shadow: none; text-shadow: 0 1px 4px rgba(0,0,0,.75) !important; } #bPanoDrive.on { background: transparent !important; } #bPanoDrive .dI { font-size: 34px !important; } #bPanoDrive .dT { display: none; }
   #bPanoCut { width: 68px; height: 68px; margin: 0 8px 8px 0; border-width: 2px; background: transparent !important; border-color: rgba(255,255,255,.45); box-shadow: none; text-shadow: 0 1px 4px rgba(0,0,0,.75); } #bPanoCut .dI { font-size: 30px; } #bPanoCut .dT { display: none; }
   }
@@ -1187,8 +1187,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-24f';
-const APP_BUILD = '261224_0109';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-24g';
+const APP_BUILD = '261224_1725';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
@@ -2153,6 +2153,13 @@ function setSpeed(d) {
 }
 $('bDrive').onclick = toggleDrive;
 $('bPanoDrive').onclick = toggleDrive;
+// 오른쪽 위 작은 단추 줄이 아래 ✂·▶(실내 층 단추가 생기면 더 위로 올라감)와 겹치지 않게, 남는 높이만큼만 쓰고 나머지는 옆 줄로
+function fitPanoBtns() {
+  const b = $('panoBtns'), br = $('panoBR'); if (!b || !br || !br.offsetParent) return;
+  const room = br.getBoundingClientRect().top - b.getBoundingClientRect().top - 10;
+  if (room > 0) b.style.maxHeight = Math.max(40, Math.floor(room)) + "px";
+}
+setInterval(fitPanoBtns, 1000); addEventListener('resize', () => setTimeout(fitPanoBtns, 50));
 // 위쪽 주행 칩: 🐢 느리게 · 가운데 글자 = 출발/정지 · 🐇 빠르게 (한 번에 0.2초씩)
 $('cdT').onclick = e => { e.stopPropagation(); toggleDrive(); };
 $('cdSlow').onclick = e => { e.stopPropagation(); if (interval >= SPEED_MAX) { toast(`🐢 가장 느린 속도입니다 (${SPEED_MAX / 1000}초마다)`); return; } setSpeed(SPEED_STEP); };
