@@ -1147,8 +1147,23 @@ window.initApp = async function () {
   pano.addListener('pov_changed', () => { const ic = posMarker.getIcon(); ic.rotation = pano.getPov().heading; posMarker.setIcon(ic); fsendH(); });
   floatMainInit();
   pano.addListener('status_changed', () => {
-    if (pano.getStatus() !== 'OK') toast('이 근처에는 로드뷰가 없습니다. 파란 선이 있는 길을 클릭해 보세요.');
+    if (pano.getStatus() === 'OK') return;
+    // 사진이 없는 곳(지워진 개인 사진·실내 등): 바로 옆(100m 안) 바깥 로드뷰로 저절로 옮김
+    const p = pano.getPosition() || (posMarker && posMarker.getPosition());
+    if (!p) { toast('이 근처에는 로드뷰가 없습니다. 파란 선이 있는 길을 클릭해 보세요.'); return; }
+    new google.maps.StreetViewService().getPanorama({ location: p, radius: 100, preference: google.maps.StreetViewPreference.NEAREST, sources: [google.maps.StreetViewSource.OUTDOOR] })
+      .then(({ data }) => { if (data && data.location && data.location.pano) { teleport = true; pano.setPano(data.location.pano); toast('🔄 이 자리 사진을 못 불러와서 바로 옆 로드뷰로 옮겼습니다'); } })
+      .catch(() => toast('이 근처에는 로드뷰가 없습니다. 파란 선이 있는 길을 클릭해 보세요.'));
   });
+  // 🔄 오래 켜 두거나 컴퓨터가 잠들었다 깨면 로드뷰 그림판(WebGL)이 끊겨 화면이 하얗게/회색이 될 수 있음 → 다시 그리기
+  window.refreshPano = (why) => {
+    const id = pano.getPano(), pv = pano.getPov();
+    const sv = typeof pano.setVisible === 'function'; if (sv) pano.setVisible(false);
+    setTimeout(() => { if (sv) pano.setVisible(true); if (id) pano.setPano(id); else if (pano.getPosition()) pano.setPosition(pano.getPosition()); try { pano.setPov(pv); } catch (e) {} if (why) toast('🔄 로드뷰를 다시 그렸습니다'); }, 300);
+  };
+  document.addEventListener('webglcontextlost', e => { if ($('pano').contains(e.target)) setTimeout(() => refreshPano(true), 800); }, true);
+  let hidAt = 0;
+  document.addEventListener('visibilitychange', () => { if (document.hidden) hidAt = Date.now(); else if (hidAt && Date.now() - hidAt > 5 * 60 * 1000) refreshPano(false); });
   map.addListener('click', e => {
     if (e.placeId) { e.stop(); if (!drawing && !boxMode) { openPlaceCard(e); return; } }   // 🏷 로고: 구글 기본 말풍선 대신 우리 카드 (그리기 중엔 점 찍기)
     if (drawing) { addDrawPoint(e.latLng); return; }   // 노선 그리기 중: 점 찍기(끼워 넣기·붙이기)
@@ -1196,8 +1211,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-24r';
-const APP_BUILD = '261224_2024';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-24s';
+const APP_BUILD = '261224_2234';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
