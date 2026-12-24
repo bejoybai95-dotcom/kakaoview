@@ -295,11 +295,12 @@
   body.noSide #bMenu.on { background: #1a73e8; }
   body.panoOnly #bDock { display: none !important; } body.panoOnly #bPanoFs { background: #1a73e8; }
   body.shooting.noSide #side { visibility: hidden; }
-  body.float #pano, body.float #splitter, body.float #panoBtns, body.float #hud, body.float #searchBar, body.float #pGrip, body.float #panel, body.float #toast { display: none !important; }
+  body.float #pano, body.float #splitter, body.float #panoBtns, body.float #hud, body.float #searchWant, body.float #pGrip, body.float #panel, body.float #toast { display: none !important; }
   body.float #side { position: fixed !important; inset: 0 !important; width: auto !important; height: auto !important; border: 0 !important; }
   body.float #map { flex: 1 1 auto !important; min-height: 0 !important; }
   #floatBar { display: none; }
-  body.float #floatBar { display: flex; position: fixed; left: 50%; top: 10px; transform: translateX(-50%); z-index: 20; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center;
+  body.float #searchBar { position: relative; z-index: 21; }   /* 🗺 지도 창에도 위쪽 검색창 */
+  body.float #floatBar { display: flex; position: fixed; left: 50%; top: 66px; transform: translateX(-50%); z-index: 20; gap: 10px; align-items: center; flex-wrap: wrap; justify-content: center;
     background: rgba(255,255,255,.95); border: 1px solid #c9d0db; border-radius: 20px; padding: 6px 14px; font: 13px sans-serif; box-shadow: 0 2px 8px rgba(0,0,0,.25); }
   #floatBar label { display: flex; align-items: center; gap: 4px; cursor: pointer; } #floatBar small { color: #667085; }
 </style>
@@ -1225,8 +1226,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-24u';
-const APP_BUILD = '261224_2259';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-24v';
+const APP_BUILD = '261224_2334';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
@@ -1303,6 +1304,7 @@ function floatMainInit() {   // 본 창: 지도 창의 요청 받기
     if (m.t === 'hello') { const p = pano.getPosition(); if (p) fsend({ t: 'pos', lat: p.lat(), lng: p.lng(), h: pano.getPov().heading }); fstate(); poiSendAll(); if (!floatWin) document.body.classList.add('noSide'); }
     else if (m.t === 'go') { teleport = true; pano.setPosition({ lat: m.lat, lng: m.lng }); }
     else if (m.t === 'vidNew') vidPointCreate(m.v);
+    else if (m.t === 'goNear') goTo(m.lat, m.lng, m.label);
     else if (m.t === 'rclick') { if (typeof drawing !== 'undefined' && drawing) drawNewPiece(); else { toggleDrive(); toast(driveTimer ? '▶ 출발 (지도 창 오른쪽 클릭)' : '⏸ 정지 (지도 창 오른쪽 클릭)'); } }
     else if (m.t === 'set' && m.k === 'shots') { DB.getSetting('shots').then(v => { if (v) { shots = v; rebuildShotMarkers(); if (vidNow && $('vidCard').style.display !== 'none') { const x = shots.find(q => isVid(q) && q.lat === vidNow.lat && q.lng === vidNow.lng); if (x) { vidNow = x; openVidCard(x, true); } } } }).catch(() => {}); }
     else if (m.t === 'rAdd') addDrawPoint(new google.maps.LatLng(m.lat, m.lng));
@@ -5689,6 +5691,10 @@ document.addEventListener('fullscreenchange', () => {
 // 찾은 곳 근처 1km 안에서 가장 가까운 로드뷰로 이동 (StreetViewService = 메타데이터, 무료).
 function goTo(lat, lng, label) {
   $('searchRes').style.display = 'none';
+  if (FLOAT) {   // 🗺 지도 창: 지도를 그곳으로 옮기고, 본 창 로드뷰도 그 근처로
+    map.setCenter(new google.maps.LatLng(lat, lng)); map.setZoom(16); holdFollow();
+    fsend({ t: 'goNear', lat, lng, label: label || '' }); return;
+  }
   lastFound = { lat, lng, name: label || '' }; $('searchWant').hidden = false;
   const ll = new google.maps.LatLng(lat, lng);
   map.setCenter(ll); map.setZoom(16);
