@@ -238,6 +238,7 @@
   #bPanoCut { width: 120px; height: 120px; margin: 0 14px 12px 0; border: 3px solid rgba(255,255,255,.9); border-radius: 50%; background: rgba(232,89,12,.88); color: #fff; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; box-shadow: 0 4px 16px rgba(0,0,0,.4); font-family: sans-serif; padding: 0; touch-action: manipulation; }
   #bPanoCut .dI { font-size: 52px; line-height: 1; } #bPanoCut .dT { font-size: 16px; font-weight: 700; } #bPanoCut:active { transform: scale(.96); }
   #panoBR { display: flex; flex-direction: column; align-items: flex-end; }
+  body.smallBR #bPanoDrive, body.smallBR #bPanoCut { width: 68px; height: 68px; margin: 0 8px 8px 0; border-width: 2px; } body.smallBR #bPanoDrive .dI, body.smallBR #bPanoCut .dI { font-size: 30px; } body.smallBR #bPanoDrive .dT, body.smallBR #bPanoCut .dT { display: none; }   /* 작은 로드뷰 칸: 작은 둥근 단추 (색은 그대로) */
   #app > #bPanoDrive, #app > #bPanoCut { display: none; }   /* 로드뷰가 준비되면 그 안 오른쪽 아래로 옮김 */
   @media (pointer: coarse) and (max-width: 1100px) {   /* 폰·태블릿(손가락, 화면 폭 1100px 이하): 작고 투명한 ▶만 · 큰 터치 노트북은 PC처럼 (펼친 폴드처럼 좌우 배치여도) */
   #bPanoDrive { width: 68px; height: 68px; margin: 0 8px 8px 0; border-width: 2px; background: transparent !important; border-color: rgba(255,255,255,.45); box-shadow: none; text-shadow: 0 1px 4px rgba(0,0,0,.75) !important; } #bPanoDrive.on { background: transparent !important; } #bPanoDrive .dI { font-size: 34px !important; } #bPanoDrive .dT { display: none; }
@@ -1187,8 +1188,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-24j';
-const APP_BUILD = '261224_1832';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-24k';
+const APP_BUILD = '261224_1839';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
@@ -2156,6 +2157,7 @@ $('bDrive').onclick = toggleDrive;
 $('bPanoDrive').onclick = toggleDrive;
 // 오른쪽 위 작은 단추 줄이 아래 ✂·▶(실내 층 단추가 생기면 더 위로 올라감)와 겹치지 않게, 남는 높이만큼만 쓰고 나머지는 옆 줄로
 function fitPanoBtns() {
+  const pv = $('pano'); if (pv) document.body.classList.toggle('smallBR', pv.clientHeight > 0 && (pv.clientHeight < 560 || pv.clientWidth < 520));   // 로드뷰 칸이 작으면 ✂·▶도 작게
   const b = $('panoBtns'), br = $('panoBR'); if (!b || !br || !br.offsetParent) return;
   const room = br.getBoundingClientRect().top - b.getBoundingClientRect().top - 10;
   if (room > 0) b.style.maxHeight = Math.max(40, Math.floor(room)) + "px";
@@ -3005,7 +3007,7 @@ async function writeAlbum(dir, src0, isRoot, title, fname) {
 // ---------- 로드뷰 / 지도 경계 끌기 ----------
 // 넓은 화면: 좌우(--side = 지도 쪽 폭) / 핸드폰·세로 화면: 위아래(--top = 로드뷰 높이)
 const SIDE_DEFAULT = 380, TOP_DEFAULT = 0.42;
-const autoStack = matchMedia('(max-width: 899px), (orientation: portrait)');
+const autoStack = matchMedia('(max-width: 899px), (orientation: portrait) and (pointer: coarse)');   // PC 창은 세로로 길어도(화면 반쪽 창) 좌우 배치 · 폰·태블릿 세로 화면만 위아래
 const isStack = () => document.body.classList.contains('stack');
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
 // 화면 설정(배치·칸 크기·단추 켜짐·속도): 바뀌면 시각을 적어 두고, ☁ GitHub 맞추기 때 다른 브라우저·계정과 같게 맞춤
