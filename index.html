@@ -240,6 +240,9 @@
   #panoBR { display: flex; flex-direction: column; align-items: flex-end; }
   #hud .chip, #hud .chip.on, #chipDrive.on { background: transparent !important; border: 1px solid rgba(255,255,255,.55) !important; box-shadow: none !important; color: #fff !important; text-shadow: 0 1px 3px rgba(0,0,0,.9), 0 0 6px rgba(0,0,0,.6); }   /* 위쪽 칩들: 속 색 없이 투명 (테두리·글자만) */
   #hud .chip:hover { background: rgba(0,0,0,.2) !important; }
+  #panoBtns button { background: transparent !important; border: 1px solid rgba(255,255,255,.55) !important; box-shadow: none; text-shadow: 0 1px 3px rgba(0,0,0,.9), 0 0 6px rgba(0,0,0,.6); }   /* 오른쪽 위 단추 줄: 속 색 없이 투명 */
+  #panoBtns button.on { border: 2px solid #6db3ff !important; }   /* 켜진 단추(📜 등)는 파란 테두리로 표시 */
+  #panoBtns button:hover { background: rgba(0,0,0,.2) !important; }
   #bPanoDrive, #bPanoCut, #bPanoDrive.on { background: transparent !important; border-color: rgba(255,255,255,.6); box-shadow: none; text-shadow: 0 1px 4px rgba(0,0,0,.8); }   /* ✂·▶ 큰 단추: 속 색 없이 투명 (테두리·글자만) */
   #bPanoDrive:hover, #bPanoCut:hover { background: rgba(0,0,0,.18) !important; }
   body.smallBR #bPanoDrive, body.smallBR #bPanoCut { width: 68px; height: 68px; margin: 0 8px 8px 0; border-width: 2px; } body.smallBR #bPanoDrive .dI, body.smallBR #bPanoCut .dI { font-size: 30px; } body.smallBR #bPanoDrive .dT, body.smallBR #bPanoCut .dT { display: none; }   /* 작은 로드뷰 칸: 작은 둥근 단추 (색은 그대로) */
@@ -1192,8 +1195,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-24n';
-const APP_BUILD = '261224_1905';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-24o';
+const APP_BUILD = '261224_1907';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
