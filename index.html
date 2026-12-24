@@ -1155,6 +1155,20 @@ window.initApp = async function () {
       .then(({ data }) => { if (data && data.location && data.location.pano) { teleport = true; pano.setPano(data.location.pano); toast('🔄 이 자리 사진을 못 불러와서 바로 옆 로드뷰로 옮겼습니다'); } })
       .catch(() => toast('이 근처에는 로드뷰가 없습니다. 파란 선이 있는 길을 클릭해 보세요.'));
   });
+  setTimeout(() => { try { const id = pano.getPano(); if (isUserPano(id)) { upFixFor = ''; google.maps.event.trigger(pano, 'pano_changed'); } } catch (e) {} }, 2500);   // 켤 때 개인 사진 자리에서 시작했으면 바로 바꿈
+  // 👤 개인이 올린 사진(360° 사진)은 지워졌거나 안 불러와져 회색으로 남는 일이 많음 → 50m 안에 구글 거리 사진이 있으면 그리로 바꿈
+  const isUserPano = id => !!id && (id.length > 30 || /^(AF1Qip|CIHM0og|CIAB|CAoS)/.test(id));
+  const SRC_G = google.maps.StreetViewSource && (google.maps.StreetViewSource.GOOGLE || google.maps.StreetViewSource.OUTDOOR);
+  let upFixFor = '';
+  pano.addListener('pano_changed', () => {
+    const id = pano.getPano(); if (FLOAT || !isUserPano(id) || id === upFixFor) return; upFixFor = id;
+    setTimeout(() => {
+      if (pano.getPano() !== id) return; const p = pano.getPosition(); if (!p) return;
+      new google.maps.StreetViewService().getPanorama({ location: p, radius: 50, preference: google.maps.StreetViewPreference.NEAREST, ...(SRC_G ? { sources: [SRC_G] } : {}) })
+        .then(({ data }) => { const g = data && data.location && data.location.pano; if (g && g !== id && !isUserPano(g) && pano.getPano() === id) { pano.setPano(g); toast('👤 개인이 올린 사진 대신 바로 옆 구글 거리 사진으로 바꿨습니다'); } })
+        .catch(() => {});
+    }, 400);
+  });
   // 🔄 오래 켜 두거나 컴퓨터가 잠들었다 깨면 로드뷰 그림판(WebGL)이 끊겨 화면이 하얗게/회색이 될 수 있음 → 다시 그리기
   window.refreshPano = (why) => {
     const id = pano.getPano(), pv = pano.getPov();
@@ -1211,8 +1225,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-24s';
-const APP_BUILD = '261224_2234';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-24t';
+const APP_BUILD = '261224_2238';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
