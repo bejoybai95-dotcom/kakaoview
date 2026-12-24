@@ -1187,8 +1187,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-24h';
-const APP_BUILD = '261224_1728';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-24i';
+const APP_BUILD = '261224_1736';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
@@ -2146,8 +2146,9 @@ function startDrive() {
 }
 function stopDrive() { if (driveTimer) forceSeg = true; clearInterval(driveTimer); driveTimer = null; showDrive(); }   // ⏸ 정지 = 지금 선은 끝
 function toggleDrive() { driveTimer ? stopDrive() : startDrive(); }
+try { const sv = +localStorage.getItem('kvt_speed'); if (sv >= SPEED_MIN && sv <= SPEED_MAX) interval = sv; } catch (e) {}   // 기억한 속도로 시작
 function setSpeed(d) {
-  interval = Math.max(SPEED_MIN, Math.min(SPEED_MAX, interval + d));
+  interval = Math.max(SPEED_MIN, Math.min(SPEED_MAX, interval + d)); lsSet('kvt_speed', String(interval));   // 속도 기억
   if (driveTimer) { clearInterval(driveTimer); driveTimer = setInterval(step, interval); }
   showDrive();
 }
@@ -3007,7 +3008,10 @@ const SIDE_DEFAULT = 380, TOP_DEFAULT = 0.42;
 const autoStack = matchMedia('(max-width: 899px), (orientation: portrait)');
 const isStack = () => document.body.classList.contains('stack');
 const lsGet = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
-const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+// 화면 설정(배치·칸 크기·단추 켜짐·속도): 바뀌면 시각을 적어 두고, ☁ GitHub 맞추기 때 다른 브라우저·계정과 같게 맞춤
+const isUIK = k => /^svt_(ppos|layout|side|side_narrow|topr|panel_\w+|poi|talk|fcover|icons|snap|routeOpen|speed)$/.test(k);
+let uiApplying = false;
+const lsSet = (k, v) => { try { const old = localStorage.getItem(k); localStorage.setItem(k, v); if (!uiApplying && isUIK(k) && old !== String(v) && performance.now() > 6000) localStorage.setItem('kvt_ui_at', String(Date.now())); } catch (e) {} };
 function setSide(px) {
   const w = Math.max(160, Math.min(window.innerWidth - 140, Math.round(px)));
   document.documentElement.style.setProperty('--side', w + 'px');
@@ -4259,8 +4263,9 @@ async function syncNow(why) {
       fsend({ t: 'set', layers, segMeta });
     } else if (sent.length) { await DB.setSetting('shots', shots).catch(() => {}); }
     const phDown = await syncPhotosDown().catch(e => { console.warn(e); return 0; });
+    const uiMsg = await syncUI().catch(e => { console.warn('화면 설정 맞추기', e); return ''; });
     syncLast = Date.now(); const tm = new Date(); lsSet('kvt_gh_last', String(syncLast));
-    const msg = [got.length ? `받음 ${got.length}` : '', sent.length ? `올림 ${sent.length}` : '', removed.length ? `지움 ${removed.length}` : '', phUp ? `🖼 올림 ${phUp}` : '', phDown ? `🖼 받음 ${phDown}` : '', conflicts ? `⚠ 충돌본 ${conflicts}` : ''].filter(Boolean).join(' · ');
+    const msg = [got.length ? `받음 ${got.length}` : '', sent.length ? `올림 ${sent.length}` : '', removed.length ? `지움 ${removed.length}` : '', phUp ? `🖼 올림 ${phUp}` : '', uiMsg, phDown ? `🖼 받음 ${phDown}` : '', conflicts ? `⚠ 충돌본 ${conflicts}` : ''].filter(Boolean).join(' · ');
     setSyncState(`✓ ${pad(tm.getHours())}:${pad(tm.getMinutes())} 맞춤${msg ? ' · ' + msg : ''}`);
     if (msg && why !== 'auto-quiet') toast(`☁ GitHub와 맞췄습니다 · ${msg}${conflicts ? ' (같은 조각을 양쪽에서 고쳐 둘 다 남겼습니다)' : ''}`);
     else if (why === 'button' || why === 'save') toast('☁ GitHub와 맞췄습니다 (바뀐 것 없음)');
@@ -4303,6 +4308,37 @@ async function attachPhoto(sh, file) {
 }
 $('psPick').onclick = () => { $('psAsk').style.display = 'none'; pickPhotoFor(psAskShot); };
 $('psLater').onclick = () => { $('psAsk').style.display = 'none'; toast('나중에 📋 캡처 목록에서 🖼 사진 넣기로 넣을 수 있어요'); };
+// ☁ 화면 설정 맞추기 (sync/ui.json · 더 나중에 바꾼 쪽을 따름)
+async function syncUI() {
+  const f = await gh('contents/kakao/sync/ui.json', { ok404: true }); const sha = f && f.sha;
+  const re = f ? JSON.parse(await gh('contents/kakao/sync/ui.json', { raw: true })) : null;
+  const myAt = +(lsGet('kvt_ui_at') || 0);
+  if (re && +re.at > myAt) {
+    let n = 0; uiApplying = true;
+    try {
+      Object.keys(localStorage).filter(isUIK).forEach(k => { if (!(k in re.v)) { localStorage.removeItem(k); n++; } });
+      Object.entries(re.v || {}).forEach(([k, v]) => { if (!isUIK(k)) return; if (localStorage.getItem(k) !== v) { localStorage.setItem(k, v); n++; } });
+      localStorage.setItem('kvt_ui_at', String(re.at));
+      if (n) applyUiNow();
+    } finally { uiApplying = false; }
+    return n ? '🖥 화면 설정 받음' : '';
+  }
+  if (myAt && (!re || myAt > +re.at)) {
+    const v = {}; Object.keys(localStorage).filter(isUIK).forEach(k => v[k] = localStorage.getItem(k));
+    await gh('contents/kakao/sync/ui.json', { method: 'PUT', body: { message: `화면 설정 (${DEVNAME})`, content: b64(JSON.stringify({ at: myAt, by: DEVNAME, v })), ...(sha ? { sha } : {}) } });
+    return '🖥 화면 설정 올림';
+  }
+  return '';
+}
+function applyUiNow() {   // 받은 화면 설정을 바로 반영 (배치·칸 크기는 새로고침하면 완전히 같아짐)
+  try { const sv = +lsGet('kvt_speed'); if (sv >= 100) { interval = sv; if (driveTimer) { clearInterval(driveTimer); driveTimer = setInterval(step, interval); } showDrive(); } } catch (e) {}
+  try { const on = lsGet('kvt_poi') !== '0'; if (on !== poiOn) setPoiOn(on); } catch (e) {}
+  try { talkOn = lsGet('kvt_talk') === '1'; paintTalk(); } catch (e) {}
+  try { setIconsOn(lsGet('kvt_icons') !== '0', true); } catch (e) {}
+  try { snapOn = lsGet('kvt_snap') === '1'; } catch (e) {}
+  try { applyLayout(); } catch (e) {}
+  setTimeout(() => toast('🖥 다른 브라우저의 화면 설정으로 맞췄습니다 · 배치가 덜 바뀌었으면 F5'), 1500);
+}
 async function syncPhotosUp() {   // 폰 → GitHub (맞추기 처음에)
   let n = 0;
   const q = (await DB.getSetting('photoQ').catch(() => null)) || {};
