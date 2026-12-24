@@ -351,7 +351,7 @@
   <div id="poiCard"></div>
   <div id="vidCard"><div class="vcTop"><div><b class="vcName"></b> <small class="vcLay"></small></div><div><button class="vcRen" title="이름 바꾸기">✏️</button><button class="vcNote" title="설명 쓰기·고치기 (🔊 소리 설명에도 쓰임)">📝</button><button class="vcMove" title="다른 레이어로 옮기기">🗂</button><button class="vcGoSv" title="여기로 로드뷰">🚶</button><button class="vcDelPt" title="이 점 지우기">🗑</button><button class="vcX" title="닫기">✖</button></div></div>
     <div class="vcDesc" style="font-size:13px;color:#444;margin:4px 0 6px;white-space:pre-wrap"></div><div class="vcPlayer"></div><div class="vcList"></div>
-    <div class="vcAdd"><input class="vcIn" placeholder="유튜브·블로그 주소를 붙여 넣기" autocomplete="off"><button class="vcAddB">➕ 추가</button></div>
+    <div class="vcAdd"><input class="vcIn" placeholder="유튜브·블로그 주소 붙여 넣기 (여러 개는 띄어서 한 번에)" autocomplete="off"><button class="vcAddB">➕ 추가</button></div>
     <div class="vcFind">🔍 더 찾기: <a class="vsYt" target="svtWebLink">유튜브</a> · <a class="vsNv" target="svtWebLink">네이버 블로그</a> · <a class="vsGg" target="svtWebLink">구글</a></div></div>
   <div id="placeCard"></div>
   <div id="toast"><span class="chip" id="toastMsg"></span></div>
@@ -1196,8 +1196,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-24q';
-const APP_BUILD = '261224_2019';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-24r';
+const APP_BUILD = '261224_2024';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
@@ -1852,15 +1852,20 @@ function vidPlay(l) {
   p.querySelector('.vpX').onclick = () => { p.innerHTML = ''; p.style.display = 'none'; };
   p.style.display = 'block';
 }
-async function vidAddFromInput() {
-  const inp = $('vidCard').querySelector('.vcIn'), u = inp.value.trim(), sh = vidNow; if (!u || !sh) return;
-  if (!/^https?:\/\//i.test(u)) { toast('http로 시작하는 주소를 붙여 넣어 주세요'); return; }
-  const l = mkVLink(u, '', '', 'me');
-  if (l.kind === 'yt' && sh.vlinks.some(x => x.id === l.id)) { toast('이미 들어 있는 영상입니다'); return; }
-  if (l.kind === 'yt') { const m = await ytMeta(l.id); if (m) { l.title = m.title; l.ch = m.ch; } }
-  else { const t = prompt('블로그·웹 글 제목 (비워도 됩니다)', ''); if (t) l.title = cleanName(t); }
-  sh.vlinks.push(l); inp.value = ''; await vidSave(sh); openVidCard(sh, true);
-  toast(`➕ ${l.kind === 'yt' ? '영상' : '링크'}을 넣었습니다${l.title ? ' · ' + l.title.slice(0, 30) : ''}`);
+async function vidAddFromInput() {   // 주소 하나 또는 여러 개(띄어쓰기·줄바꿈으로 구분)를 한 번에
+  const inp = $('vidCard').querySelector('.vcIn'), sh = vidNow; if (!sh) return;
+  const us = (inp.value.match(/https?:\/\/\S+/gi) || []);
+  if (!us.length) { if (inp.value.trim()) toast('http로 시작하는 주소를 붙여 넣어 주세요'); return; }
+  let n = 0, dup = 0, last = '';
+  for (const u of us) {
+    const l = mkVLink(u, '', '', 'me');
+    if (l.kind === 'yt' ? sh.vlinks.some(x => x.id === l.id) : sh.vlinks.some(x => x.u === l.u)) { dup++; continue; }
+    if (l.kind === 'yt') { const m = await ytMeta(l.id).catch(() => null); if (m) { l.title = m.title; l.ch = m.ch; } }
+    else if (us.length === 1) { const t = prompt('블로그·웹 글 제목 (비워도 됩니다)', ''); if (t) l.title = cleanName(t); }
+    sh.vlinks.push(l); n++; last = l.title || '';
+  }
+  inp.value = ''; if (n) { await vidSave(sh); openVidCard(sh, true); }
+  toast(n ? `➕ 링크 ${n}개를 넣었습니다${n === 1 && last ? ' · ' + last.slice(0, 30) : ''}${dup ? ` (이미 있던 ${dup}개는 뺐습니다)` : ''}` : '이미 들어 있는 링크입니다');
 }
 // ---------- 🎬 영상 점 직접 찍기: 지도의 🎬 단추 → 지도 클릭 → 이름·설명·유튜브 주소·레이어 ----------
 let pinMode = false; const pinBtns = [];
@@ -1881,7 +1886,7 @@ function vidPointForm(lat, lng, pre) {
     <b style="color:#c62828">🎬 새 영상 점</b> <small style="color:#888">${esc(near)} · ${lat.toFixed(5)}, ${lng.toFixed(5)}</small>
     <div style="margin-top:10px">이름 <small style="color:#888">(예: 갈라타 탑 전망대)</small></div><input data-k="name" style="${I}" value="${esc(pre.name || '')}">
     <div>간단한 설명 <small style="color:#888">(🔊 소리 설명이 이 글을 읽어 줍니다 · 비워도 됨)</small> <button type="button" data-sg style="font-size:12px;padding:2px 8px;background:#fff7e0;border:1px solid #f0c36d;border-radius:8px">💡 추천</button></div><textarea data-k="note" rows="3" style="${I};resize:vertical">${esc(pre.note || '')}</textarea>
-    <div>유튜브·블로그 주소 <small style="color:#888">(비워도 됨 · 나중에 더 넣을 수 있음)</small></div><input data-k="url" style="${I}" placeholder="https://www.youtube.com/watch?v=…">
+    <div>유튜브·블로그 주소 <small style="color:#888">(여러 개면 한 줄에 하나씩 · 비워도 됨)</small></div><textarea data-k="url" rows="3" style="${I};resize:vertical" placeholder="https://www.youtube.com/watch?v=…&#10;https://youtu.be/…"></textarea>
     <div>레이어</div><select data-k="layer" style="${I}">${opts}</select><input data-k="newLayer" style="${I};display:none" placeholder="새 레이어 이름 (예: 이스탄불 시장 · 비우면 「영상 가이드」)">
     <div style="text-align:right;margin-top:4px"><button data-no style="padding:6px 14px;margin-right:6px">취소</button><button data-ok style="padding:6px 18px;background:#c62828;color:#fff;border:0;border-radius:8px">🎬 만들기</button></div></div>`;
   document.body.appendChild(bg);
@@ -1889,11 +1894,12 @@ function vidPointForm(lat, lng, pre) {
   const showNew = () => { q('newLayer').style.display = sel.value === '' ? '' : 'none'; }; sel.onchange = showNew; showNew();
   bg.querySelector('[data-sg]').onclick = async e => { const b = e.target; b.disabled = true; b.textContent = '찾는 중…'; const r = await suggestPointNote(cleanName(q('name').value), lat, lng).catch(() => ''); b.disabled = false; b.textContent = '💡 추천'; if (r) q('note').value = (q('note').value.trim() ? q('note').value.trim() + '\n\n' : '') + r; else toast('추천할 글을 찾지 못했습니다 · 이름을 먼저 넣어 보세요'); };
   bg.querySelectorAll('input,textarea,select').forEach(el => el.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') end(false); if (e.key === 'Enter' && el.tagName === 'INPUT') { e.preventDefault(); end(true); } }));
+  if (pre.url) q('url').value = pre.url;
   function end(ok) {
     const v = { lat, lng, name: cleanName(q('name').value) || '', note: q('note').value.trim(), url: q('url').value.trim(), layer: sel.value, newLayer: cleanName(q('newLayer').value) };
     bg.remove(); if (!ok) { toast('🎬 영상 점 만들기를 그만뒀습니다'); return; }
     if (!v.name) { toast('이름을 넣어 주세요'); vidPointForm(lat, lng, v); return; }
-    if (v.url && !/^https?:\/\//i.test(v.url)) { toast('주소는 http로 시작해야 합니다'); vidPointForm(lat, lng, v); return; }
+    if (v.url && !/https?:\/\//i.test(v.url)) { toast('주소는 http로 시작해야 합니다'); vidPointForm(lat, lng, v); return; }
     if (FLOAT) { fsend({ t: 'vidNew', v }); toast(`🎬 '${v.name}' 영상 점을 본 창에 저장했습니다`); return; }
     vidPointCreate(v);
   }
@@ -1906,9 +1912,9 @@ async function vidPointCreate(v) {   // 본 창에서만 저장 (따로 띄운 �
   if (!L) { const nm = v.newLayer ? (/^🎬/.test(v.newLayer) ? v.newLayer : '🎬 ' + v.newLayer) : '🎬 영상 가이드'; L = layers.find(x => x.name === nm) || addLayer(nm, '#e53935'); await saveLayers(); }
   const d = new Date();
   const sh = { lat: +v.lat, lng: +v.lng, when: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`, addr: countryAt(v.lat, v.lng) || '', memo: v.name || '영상 점', note: v.note || undefined, file: '', inFolder: false, vlinks: [], layer: L.id, dir: L.name, dev: DEV };
-  if (v.url) { const l = mkVLink(v.url, '', '', 'me'); if (l.kind === 'yt') { const m = await ytMeta(l.id).catch(() => null); if (m) { l.title = m.title; l.ch = m.ch; } } sh.vlinks.push(l); }
+  for (const u of (String(v.url || '').match(/https?:\/\/\S+/gi) || [])) { const l = mkVLink(u, '', '', 'me'); if (l.kind === 'yt' ? sh.vlinks.some(x => x.id === l.id) : sh.vlinks.some(x => x.u === l.u)) continue; if (l.kind === 'yt') { const m = await ytMeta(l.id).catch(() => null); if (m) { l.title = m.title; l.ch = m.ch; } } sh.vlinks.push(l); }
   shots.push(sh); await vidSave(sh); renderRoutes(); openVidCard(sh);
-  toast(`🎬 '${sh.memo}' 영상 점을 '${L.name}' 레이어에 만들었습니다${sh.vlinks.length ? ' · 링크 1개' : ' · 카드에서 링크를 넣을 수 있습니다'}`);
+  toast(`🎬 '${sh.memo}' 영상 점을 '${L.name}' 레이어에 만들었습니다${sh.vlinks.length ? ` · 링크 ${sh.vlinks.length}개` : ' · 카드에서 링크를 넣을 수 있습니다'}`);
 }
 function vidTargetLayer() {
   const A = layerOf(activeLayer); if (A && /^🎬/.test(A.name)) return A;
