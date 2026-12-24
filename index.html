@@ -1187,8 +1187,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-24g';
-const APP_BUILD = '261224_1725';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-24h';
+const APP_BUILD = '261224_1728';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
@@ -4476,7 +4476,7 @@ function renderRoutes() {
   if (want && !ctys.includes(want)) lsSet('kvt_rcty', '');
   sel.value = ctys.includes(want) ? want : '';
   sel.classList.toggle('on', !!sel.value);
-  $('rCtyRow').style.display = all.length || shots.length ? '' : 'none';
+  $('rCtyRow').style.display = '';   // 기록이 없어도 늘 보임 (어느 브라우저·계정에서나 같은 화면)
   const AL = layerOf(activeLayer);
   const hd = document.createElement('div'); hd.className = 'layHead';
   hd.innerHTML = `◉ <b style="color:${AL.color}">${esc(AL.name)}</b> 레이어에 지금 하는 일이 모두 들어갑니다 (로드뷰 기록 · 그리기 · 캡처)${AL.locked ? ' <span style="color:#c4302b">· 🔒 잠김: 기록 안 함</span>' : ''}`;
