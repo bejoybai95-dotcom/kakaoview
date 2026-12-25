@@ -35,7 +35,8 @@
   [hidden] { display: none !important; }   /* hidden 을 준 칸은 언제나 숨김 */
   #searchRes div:hover { background: #eef4ff; }
   #searchRes div { display: flex; align-items: center; gap: 6px; } #searchRes div span { flex: 1; } #searchRes .sw { flex: none; border: 1px solid #e03131; color: #e03131; background: #fff; border-radius: 12px; font-size: 12px; padding: 2px 8px; cursor: pointer; font-weight: bold; }
-  #searchWant { border: 1px solid #e03131 !important; color: #e03131; background: #fff; font-weight: bold; white-space: nowrap; }
+  #searchWant { border: 1px solid #1a73e8 !important; color: #1a73e8; background: #fff; font-weight: bold; white-space: nowrap; }
+  #searchVid { border: 1px solid #e03131 !important; color: #e03131; background: #fff; font-weight: bold; white-space: nowrap; }
   #edgeWarn { margin: 6px 0; padding: 8px 10px; background: #fff4e5; border: 1px solid #f59f00; border-radius: 8px; font-size: 13px; color: #7a4100; } #edgeWarn button { margin-left: 6px; }
   #verLine { float: right; margin: 2px 0 0 8px; font-size: 11px; color: #98a2b3; } #verLine.new { color: #fff; background: #12b886; border-radius: 8px; padding: 0 6px; }
   #quotaLine { margin: 2px 0 6px; font-size: 12px; color: #667085; } #quotaLine.hi { color: #c92a2a; font-weight: bold; }
@@ -361,7 +362,7 @@
     <div id="searchBar">
       <input id="searchIn" placeholder="장소 이름 또는 좌표 (예: 도쿄타워 / 34.163025, 131.450094 / 31°42′15″N 35°12′27″E)" autocomplete="off">
       <button id="searchGo" title="검색">🔍</button>
-      <button id="searchWant" hidden title="방금 찾은 곳을 ◉ 레이어의 '📌 가고 싶은 곳'으로 넣고, 앨범에서 ★ 즐겨찾기로 표시합니다">★ 넣기</button>
+      <button id="searchWant" hidden title="📷 캡처로 넣기: 방금 찾은 곳을 ◉ 레이어의 '📌 가고 싶은 곳'으로 넣고, 앨범에서 ★ 즐겨찾기로 표시합니다">📷 캡처</button><button id="searchVid" hidden title="🎬 영상 점으로 넣기: 방금 찾은 곳에 영상 점을 만들고 이름·설명·영상 주소를 넣습니다 (구글 표에도 들어감)">🎬 영상</button>
       <div id="searchRes"></div>
     </div>
     <div id="map"></div>
@@ -1238,8 +1239,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-25k';
-const APP_BUILD = '261225_2040';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-25l';
+const APP_BUILD = '261225_2058';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
@@ -6192,9 +6193,10 @@ function goTo(lat, lng, label) {
   $('searchRes').style.display = 'none';
   if (FLOAT) {   // 🗺 지도 창: 지도를 그곳으로 옮기고, 본 창 로드뷰도 그 근처로
     map.setCenter(new google.maps.LatLng(lat, lng)); map.setZoom(16); holdFollow();
+    lastFound = { lat, lng, name: label || '' }; $('searchVid').hidden = false;   // 이 창에서는 🎬 영상만 (캡처는 본 창)
     fsend({ t: 'goNear', lat, lng, label: label || '' }); return;
   }
-  lastFound = { lat, lng, name: label || '' }; $('searchWant').hidden = false;
+  lastFound = { lat, lng, name: label || '' }; $('searchWant').hidden = false; $('searchVid').hidden = false;
   const ll = new google.maps.LatLng(lat, lng);
   map.setCenter(ll); map.setZoom(16);
   new google.maps.StreetViewService().getPanorama({ location: ll, radius: 1000, preference: google.maps.StreetViewPreference.NEAREST, sources: [google.maps.StreetViewSource.OUTDOOR] })
@@ -6224,6 +6226,7 @@ function parseDMS(q) {
 }
 $('searchGo').onclick = doSearch;
 $('searchWant').onclick = () => { if (lastFound) wantPlace(lastFound.lat, lastFound.lng, $('searchIn').value.trim() || lastFound.name); };
+$('searchVid').onclick = () => { if (!lastFound) return; const nm = cleanName(lastFound.name || '') || cleanName($('searchIn').value.trim()) || ''; vidPointForm(lastFound.lat, lastFound.lng, { name: /^-?\d/.test(nm) ? '' : nm }); };
 $('bCityGuide').onclick = () => cityGuide();
 $('bDispute').onclick = () => { const R0 = disputeRules(), ks = Object.keys(R0); if (!ks.length) { toast('🌍 기억한 선택이 없습니다'); return; } if (!confirm('나라가 애매한 곳에서 고른 것:\n' + ks.map(k => { const d = DISPUTES.find(x => x.id === k); return `· ${d ? d.name : k} → ${R0[k]}`; }).join('\n') + '\n\n모두 지우고 다음에 다시 물을까요? (이미 넣은 점의 레이어는 그대로)')) return; const s = {}; ks.forEach(k => s[k] = ''); lsSet('kvt_dispute', JSON.stringify(s)); toast('🌍 다음부터 애매한 곳은 다시 묻습니다'); };
 $('bVidCty').onclick = () => vidToCountries().catch(e => { console.warn(e); toast('🌍 정리하지 못했습니다: ' + e.message); });
