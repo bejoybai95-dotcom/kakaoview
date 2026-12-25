@@ -1237,8 +1237,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-25g';
-const APP_BUILD = '261225_1100';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-25h';
+const APP_BUILD = '261225_1147';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
@@ -2488,6 +2488,9 @@ function addShotMarker(sh) {
     const ed = document.createElement('a'); ed.href = '#'; ed.textContent = '✏️ 정보 고치기'; ed.style.marginRight = '10px';
     ed.onclick = ev => { ev.preventDefault(); pointEditForm(sh); };
     box.appendChild(ed);
+    const dl = document.createElement('a'); dl.href = '#'; dl.textContent = '🗑 지우기'; dl.style.cssText = 'margin-right:10px;color:#c92a2a';
+    dl.onclick = async ev => { ev.preventDefault(); if (FLOAT) { toast('🗑 캡처는 본 창에서 지워 주세요 (사진 파일도 함께 지우기 때문)'); return; } infoWin.close(); await deleteShotFull(sh); };
+    box.appendChild(dl);
     const go = document.createElement('a'); go.href = '#'; go.textContent = '이 장면으로 이동';
     go.onclick = ev => { ev.preventDefault(); infoWin.close(); teleport = true; if (sh.pano) pano.setPano(sh.pano, { lat: sh.lat, lng: sh.lng }); else pano.setPosition({ lat: sh.lat, lng: sh.lng });
       pano.setPov({ heading: sh.heading || 0, pitch: sh.pitch || 0 }); };
