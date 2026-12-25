@@ -1193,6 +1193,7 @@ window.initApp = async function () {
     if (rulerOn) { if (e.placeId) e.stop(); rulerAdd(e.latLng); return; }   // 📏 거리 재기
     if (e.placeId) { e.stop(); if (!drawing && !boxMode) { openPlaceCard(e); return; } }   // 🏷 로고: 구글 기본 말풍선 대신 우리 카드 (그리기 중엔 점 찍기)
     if (drawing) { addDrawPoint(e.latLng); return; }   // 노선 그리기 중: 점 찍기(끼워 넣기·붙이기)
+    if (selLines.length && !boxMode && !layerEd) { clearLineSel(); if (lineMenuWin) lineMenuWin.close(); toast('☐ 선택을 풀었습니다'); return; }   // 빈 곳 클릭 = 선택 해제만
     if (pinMode) { setPinMode(false); vidPointForm(e.latLng.lat(), e.latLng.lng()); return; }   // 🎬 영상 점 찍기
     teleport = true; pano.setPosition(e.latLng);
   });
@@ -1237,8 +1238,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-25i';
-const APP_BUILD = '261225_1149';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-25j';
+const APP_BUILD = '261225_1725';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
@@ -1387,7 +1388,20 @@ async function initFloat() {
   { let vzT = 0; map.addListener('zoom_changed', () => { clearTimeout(vzT); vzT = setTimeout(drawVids, 250); }); }
   floatCourseClick = (id, e) => {
     if (st.route.drawing) fsend({ t: 'rAdd', lat: e.latLng.lat(), lng: e.latLng.lng() });
-    else if (!st.edDirty || confirm('본 창에서 그리던 코스에 저장 안 한 수정이 있습니다.\n버리고 이 코스를 열까요?')) fsend({ t: 'openCourse', id });
+    else fLineSel(id, e);   // 누르면 고르기만 · 오른쪽 클릭 = 고치기 메뉴
+  };
+  const fHilite = () => { const S = new Set(selLines); flay.concat([...segLines.values()], segExtra).forEach(pl => { if (!pl.__cid) return; const on = S.has(pl.__cid); pl.setOptions({ strokeWeight: on ? Math.max(8, pl.__w + 4) : pl.__w, strokeOpacity: on ? 1 : pl.__o, zIndex: on ? 30 : undefined }); }); };
+  const fLineSel = (id, e) => { const de = e && e.domEvent, add = !!(de && (de.shiftKey || de.ctrlKey)); selLines = add ? (selLines.includes(id) ? selLines.filter(x => x !== id) : selLines.concat(id)) : [id]; fHilite(); if (!add) toast('☑ 선 하나를 골랐습니다 · 오른쪽 클릭 = 고치기 메뉴 · 빈 곳 클릭 = 선택 해제'); };
+  window.fLineClear = () => { if (!selLines.length) return false; selLines = []; fHilite(); return true; };
+  window.fLineMenu = (id, e) => {
+    if (st.route.drawing) return;
+    if (!selLines.includes(id)) fLineSel(id);
+    if (!fleMenu) fleMenu = new google.maps.InfoWindow();
+    const box = document.createElement('div'); box.className = 'vmenu';
+    const btn = (t, fn) => { const b = document.createElement('button'); b.textContent = t; b.onclick = () => { fleMenu.close(); fn(); }; box.appendChild(b); };
+    btn('✏️ 이 선 고치기 (본 창에서)', () => { window.fLineClear(); if (!st.edDirty || confirm('본 창에서 그리던 코스에 저장 안 한 수정이 있습니다.\n버리고 이 코스를 열까요?')) fsend({ t: 'openCourse', id }); });
+    btn('✖ 선택 해제', () => window.fLineClear());
+    fleMenu.setContent(box); fleMenu.setPosition(e.latLng); fleMenu.open({ map });
   };
   // 본 창의 지도 작업을 여기서 그대로: 파란 노선 그리기·고치기, 보라색 선 고르기·지우기, GPX 편집 도형 고치기
   let st = { route: { pts: [], drawing: false }, view: [], ge: null }, fview = [], fge = [], flay = [], fle = [], fleMenu = null, fsel = [];
@@ -1415,10 +1429,8 @@ async function initFloat() {
     flay = [].concat(...(st.layers || []).map(L => L.courses.map(c => {
       const po = { map, path: LLs(c.pts), strokeColor: L.color, strokeOpacity: 0.75, strokeWeight: (c.closed ? 3 : 4) * Math.max(1, L.w || 1), zIndex: (L.w || 1) > 1 ? 16 : 14, clickable: true };
       const pl = c.closed ? new google.maps.Polygon({ ...po, fillColor: L.color, fillOpacity: 0.1 }) : new google.maps.Polyline(po);
-      pl.addListener('click', e => {
-        if (st.route.drawing) fsend({ t: 'rAdd', lat: e.latLng.lat(), lng: e.latLng.lng() });
-        else if (!st.edDirty || confirm('본 창에서 그리던 코스에 저장 안 한 수정이 있습니다.\n버리고 이 코스를 열까요?')) fsend({ t: 'openCourse', id: c.id });
-      });
+      pl.addListener('click', e => floatCourseClick(c.id, e));
+      pl.addListener('rightclick', e => window.fLineMenu(c.id, e));
       pl.__cid = c.id; pl.__w = po.strokeWeight; pl.__o = 0.75;
       return pl;
     })));
@@ -1504,6 +1516,7 @@ async function initFloat() {
     if (rulerOn) { if (e.placeId) e.stop(); rulerAdd(e.latLng); return; }   // 📏 거리 재기 (이 창에서)
     if (e.placeId) { e.stop(); if (!st.route.drawing) { openPlaceCard(e); return; } }   // 🏷 로고: 이 창에서도 장소 카드
     if (pinMode) { setPinMode(false); vidPointForm(e.latLng.lat(), e.latLng.lng()); return; }   // 🎬 이 창에서 찍어도 본 창에 저장
+    if (!st.route.drawing && window.fLineClear && window.fLineClear()) { if (fleMenu) fleMenu.close(); toast('☐ 선택을 풀었습니다'); return; }   // 빈 곳 클릭 = 선택 해제만
     fsend(st.route.drawing ? { t: 'rAdd', lat: e.latLng.lat(), lng: e.latLng.lng() } : { t: 'go', lat: e.latLng.lat(), lng: e.latLng.lng() });
   });
   // 🖱 지도 창 오른쪽 클릭 = ▶ 출발 / ⏸ 정지 (본 창과 같음 · ✏️ 그리는 중이면 다음 점부터 새 선)
@@ -2326,6 +2339,7 @@ function drawAllTrails() {
     pieces.forEach((path, k) => {
       const pl = new google.maps.Polyline({ map, path, strokeColor: L ? L.color : lineStyle.strokeColor, strokeOpacity: 0.85, strokeWeight: 3 * LW(L), clickable: true, zIndex: LW(L) > 1 ? 12 : 10 });
       pl.addListener('click', e => (FLOAT ? floatCourseClick && floatCourseClick('s' + seg, e) : courseClick('s' + seg, e)));
+      pl.addListener('rightclick', e => (FLOAT ? window.fLineMenu && window.fLineMenu('s' + seg, e) : lineMenu('s' + seg, e)));
       pl.__cid = 's' + seg; pl.__w = 3 * LW(L); pl.__o = 0.85;
       if (k === pieces.length - 1) segLines.set(seg, pl); else segExtra.push(pl);
     });
@@ -5071,6 +5085,7 @@ function drawLayerLines() {
     const po = { map, path: r.pts.map(p => ({ lat: p[0], lng: p[1] })), strokeColor: L.color, strokeOpacity: 0.8, strokeWeight: (r.kind === 'rec' ? 3 : r.closed ? 3 : 5) * LW(L), zIndex: LW(L) > 1 ? 16 : 14, clickable: true };
     const pl = r.closed ? new google.maps.Polygon({ ...po, fillColor: L.color, fillOpacity: 0.1 }) : new google.maps.Polyline(po);
     pl.addListener('click', e => courseClick(r.id, e));
+    pl.addListener('rightclick', e => lineMenu(r.id, e));
     pl.__cid = r.id; pl.__w = po.strokeWeight; pl.__o = 0.8;
     layerLines.push(pl);
   });
@@ -5081,7 +5096,37 @@ function drawLayerLines() {
 function courseClick(id, e) {
   if (drawing) { addDrawPoint(e.latLng); return; }
   if (layerEd) { toast('🔧 고치는 중 · ✔ 수정 완료를 누른 뒤 다른 선을 여세요'); return; }   // 그리기 중엔 그 자리에 점 찍기(🧲면 그 선 위)
-  openCourse(courseById(id));
+  lineSelect(id, e);   // 누르면 고르기만 (고치기는 오른쪽 클릭 메뉴)
+}
+// ☑ 선 고르기: 누르면 그 선만 굵게 표시 · Shift/Ctrl+클릭 = 여러 개 · 빈 곳 클릭 = 해제 · 오른쪽 클릭 = 고치기 메뉴
+function lineSelect(id, e) {
+  const de = e && e.domEvent, add = !!(de && (de.shiftKey || de.ctrlKey || de.metaKey));
+  if (add) selLines = selLines.includes(id) ? selLines.filter(x => x !== id) : selLines.concat(id);
+  else selLines = [id];
+  hiliteLines(); showLineSel();
+  const c = courseById(id), L = c && layerOf(c.layer);
+  if (!add && c) toast(`☑ ${L ? `'${L.name}' 레이어의 ` : ''}선 하나를 골랐습니다${c.pts ? ' · ' + fmtLen(pathLen(c.pts)) : ''} · 오른쪽 클릭 = 고치기 메뉴 · 빈 곳 클릭 = 선택 해제`);
+}
+let lineMenuWin = null;
+function lineMenu(id, e) {
+  window.__lineRc = Date.now();
+  if (drawing || layerEd || (typeof boxMode !== 'undefined' && boxMode)) return;
+  const c = courseById(id); if (!c) return;
+  if (!selLines.includes(id)) lineSelect(id);
+  const L = layerOf(c.layer), n = selLines.length;
+  if (!lineMenuWin) lineMenuWin = new google.maps.InfoWindow();
+  const box = document.createElement('div'); box.className = 'vmenu';
+  box.appendChild(Object.assign(document.createElement('b'), { textContent: `${L ? L.name : '선'}${c.pts ? ' · ' + fmtLen(pathLen(c.pts)) : ''}` }));
+  const btn = (t, fn, red) => { const b = document.createElement('button'); b.textContent = t; if (red) b.style.color = '#c92a2a'; b.onclick = () => { lineMenuWin.close(); fn(); }; box.appendChild(b); };
+  if (FLOAT) {
+    btn('✏️ 이 선 고치기 (본 창에서)', () => { clearLineSel(); fsend({ t: 'openCourse', id }); });
+  } else {
+    btn('✏️ 이 선 고치기', () => { clearLineSel(); openCourse(courseById(id)); });
+    if (L) btn(`🔧 '${L.name}' 선 모두 고치기`, () => { clearLineSel(); layerEdStart(L.id); });
+    btn(n > 1 ? `🗑 고른 선 ${n}개 지우기` : '🗑 이 선 지우기', () => $('lsDel').onclick(), true);
+  }
+  btn('✖ 선택 해제', () => clearLineSel());
+  lineMenuWin.setContent(box); lineMenuWin.setPosition(e.latLng); lineMenuWin.open({ map });
 }
 // 기록 코스는 점이 많으면 편집용으로 줄여서(모양은 그대로, 약 2m 오차)
 function simplify(a, tol) {
@@ -6056,7 +6101,7 @@ function initMapControls() {
     if ((e.domEvent && e.domEvent.shiftKey) || shiftDown) { vidMenu(e.latLng); return; }
     toggleDrive(); toast(driveTimer ? '▶ 출발 (오른쪽 버튼 한 번 더 = 정지)' : '⏸ 정지 (오른쪽 버튼 한 번 더 = 출발)');
   });
-  map.getDiv().addEventListener('contextmenu', e => { setTimeout(() => { if (Date.now() - vRc < 500 || boxMode) return; if (drawing) { drawNewPiece(); return; } const r = map.getDiv().getBoundingClientRect(), q = pxToLL(e.clientX - r.left, e.clientY - r.top); if (q) vidMenu(new google.maps.LatLng(q[0], q[1])); }, 80); });   // 폰: 길게 누르기
+  map.getDiv().addEventListener('contextmenu', e => { setTimeout(() => { if (Date.now() - vRc < 500 || Date.now() - (window.__lineRc || 0) < 600 || boxMode) return; if (drawing) { drawNewPiece(); return; } const r = map.getDiv().getBoundingClientRect(), q = pxToLL(e.clientX - r.left, e.clientY - r.top); if (q) vidMenu(new google.maps.LatLng(q[0], q[1])); }, 80); });   // 폰: 길게 누르기
   drawVids();
 }
 // 🎯 지도를 지금 로드뷰 위치로 (그리고 다시 따라가기)
