@@ -1237,8 +1237,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-25e';
-const APP_BUILD = '261225_1041';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-25f';
+const APP_BUILD = '261225_1049';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
@@ -2702,7 +2702,24 @@ async function deleteShotFull(sh) {
 }
 // ✏️ 메모 고치기: 기록 + 사진 아래 띠 + 파일 이름(＜메모＞) + 같은 이름 html + 앨범까지 함께
 const shotStem = (sh, memo) => (sh.addr ? sh.addr + ' ' : '') + `[${(+sh.lat).toFixed(6)}, ${(+sh.lng).toFixed(6)}]` + (memo ? ` ＜${memo}＞` : '');
-async function changeShotMemo(sh, v) {   // 메모 글만 바꿈 (사진 파일·파일 이름은 그대로)
+async function renameShotFiles(sh, root) {   // 사진·사진 페이지 파일 이름 맨 뒤 ＜메모＞를 새 메모로 (앞부분 나라·주소·좌표는 그대로)
+  if (!sh.file || !isOwnShot(sh) || sh.phone) return '';
+  const sub = sh.dir ? await root.getDirectoryHandle(sh.dir) : root;
+  const m = /^(.*?)(\.[a-z0-9]+)$/i.exec(sh.file); if (!m) return '';
+  const base = m[1].replace(/ \(\d+\)$/, '').replace(/\s*＜[^＞]*＞$/, ''), memo = cleanName(sh.memo || '');
+  const tail = memo ? ` ＜${memo}＞` : '';
+  let stem = base + tail, name = stem + m[2];
+  if (name === sh.file) return '';
+  for (let n = 2; n < 100; n++) { try { await sub.getFileHandle(name); stem = `${base}${tail} (${n})`; name = stem + m[2]; if (name === sh.file) return ''; } catch (e) { break; } }
+  const old = await sub.getFileHandle(sh.file);   // 사진이 없으면 여기서 멈춤 (기록만 바뀜)
+  const data = await (await old.getFile()).arrayBuffer();
+  const nh = await sub.getFileHandle(name, { create: true }); const w = await nh.createWritable(); await w.write(data); await w.close();
+  await sub.removeEntry(sh.file);
+  const oldPage = sh.page; sh.file = name;
+  if (oldPage) { sh.page = stem + '.html'; if (oldPage !== sh.page) { try { await sub.removeEntry(oldPage); } catch (e) {} } }
+  return name;
+}
+async function changeShotMemo(sh, v) {   // 메모 글 + 사진·사진 페이지 파일 이름의 ＜메모＞ + 앨범까지 함께
   const memo = cleanName(v).slice(0, 60); if (memo === (sh.memo || '')) return;
   const L = shotLayer(sh) || layers[0];
   sh.memo = memo;
@@ -2714,8 +2731,11 @@ async function changeShotMemo(sh, v) {   // 메모 글만 바꿈 (사진 파일�
     if (dir) {
       try {
         const root = await capRoot(dir);
+        try { await healShotDirs(root); } catch (e) {}
+        let rn = ''; try { rn = await renameShotFiles(sh, root); } catch (e) { console.warn(e); note = ' · ⚠ 사진 파일 이름은 못 바꿨습니다 (파일을 찾지 못함)'; }
+        if (rn) { await saveShots(); markLayer(L.id); }
         if (sh.page && isOwnShot(sh)) { try { await writePhotoPage(sh.dir ? await root.getDirectoryHandle(sh.dir) : root, sh.page, sh); } catch (e) {} }
-        await writeAlbums(root); note = ' · 앨범에도 반영 (열어 둔 앨범은 F5)';
+        await writeAlbums(root); note = (rn ? ' · 사진 파일 이름도 바꿈' : '') + (note || '') + ' · 앨범에도 반영 (열어 둔 앨범은 F5)';
       } catch (e) { console.error(e); }
     }
   }
