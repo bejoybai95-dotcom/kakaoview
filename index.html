@@ -1246,8 +1246,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-26c';
-const APP_BUILD = '261226_0016';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-26d';
+const APP_BUILD = '261226_0045';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
@@ -1826,7 +1826,7 @@ const cityPick = [];
 const isVid = sh => !!(sh && sh.vlinks);
 const ytId = u => { const m = /(?:youtube\.com\/(?:watch\?(?:[^#]*&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/.exec(u || ''); return m ? m[1] : null; };
 function ytStart(u) {
-  const m = /[?&#](?:t|start)=([\dhms]+)/.exec(u || ''); if (!m) return 0;
+  const m = /[?&#](?:t|start|time_continue)=([\dhms]+)/.exec(u || ''); if (!m) return 0;
   const v = m[1]; if (/^\d+$/.test(v)) return +v;
   let s = 0; v.replace(/(\d+)([hms])/g, (_, n, k) => { s += +n * (k === 'h' ? 3600 : k === 'm' ? 60 : 1); }); return s;
 }
@@ -1965,7 +1965,7 @@ async function vidAddFromInput() {   // 주소 하나 또는 여러 개(띄어�
   let n = 0, dup = 0, last = '';
   for (const u of us) {
     const l = mkVLink(u, '', '', 'me');
-    if (l.kind === 'yt' ? sh.vlinks.some(x => x.id === l.id) : sh.vlinks.some(x => x.u === l.u)) { dup++; continue; }
+    if (l.kind === 'yt' ? sh.vlinks.some(x => x.id === l.id && (x.t || 0) === (l.t || 0)) : sh.vlinks.some(x => x.u === l.u)) { dup++; continue; }
     if (l.kind === 'yt') { const m = await ytMeta(l.id).catch(() => null); if (m) { l.title = m.title; l.ch = m.ch; } }
     else if (us.length === 1) { const t = prompt('블로그·웹 글 제목 (비워도 됩니다)', ''); if (t) l.title = cleanName(t); }
     sh.vlinks.push(l); n++; last = l.title || '';
@@ -2121,7 +2121,7 @@ async function vidPointCreate(v) {   // 본 창에서만 저장 (따로 띄운 �
   if (!L) { const nm = v.newLayer ? (/^🎬/.test(v.newLayer) ? v.newLayer : '🎬 ' + v.newLayer) : '🎬 영상 가이드'; L = layers.find(x => x.name === nm) || addLayer(nm, '#e53935'); await saveLayers(); }
   const d = new Date();
   const sh = { lat: +v.lat, lng: +v.lng, when: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`, addr: countryAt(v.lat, v.lng) || '', memo: v.name || '영상 점', note: v.note || undefined, file: '', inFolder: false, vlinks: [], layer: L.id, dir: L.name, dev: DEV };
-  for (const u of (String(v.url || '').match(/https?:\/\/\S+/gi) || [])) { const l = mkVLink(u, '', '', 'me'); if (l.kind === 'yt' ? sh.vlinks.some(x => x.id === l.id) : sh.vlinks.some(x => x.u === l.u)) continue; if (l.kind === 'yt') { const m = await ytMeta(l.id).catch(() => null); if (m) { l.title = m.title; l.ch = m.ch; } } sh.vlinks.push(l); }
+  for (const u of (String(v.url || '').match(/https?:\/\/\S+/gi) || [])) { const l = mkVLink(u, '', '', 'me'); if (l.kind === 'yt' ? sh.vlinks.some(x => x.id === l.id && (x.t || 0) === (l.t || 0)) : sh.vlinks.some(x => x.u === l.u)) continue; if (l.kind === 'yt') { const m = await ytMeta(l.id).catch(() => null); if (m) { l.title = m.title; l.ch = m.ch; } } sh.vlinks.push(l); }
   if (v.tags) setTags(sh, String(v.tags).split(/[,，#\n]+/));
   if (v.kind === 'story') setStory(sh, true, v.rad); try { lsSet('kvt_pinkind', v.kind === 'story' ? 'story' : 'spot'); } catch (e) {}
   shots.push(sh); await vidSave(sh); renderRoutes(); openVidCard(sh); fillCity(sh).then(() => { if (vidNow === sh) openVidCard(sh, true); });
@@ -4997,7 +4997,9 @@ async function gsImportXlsx(file) {
   const secs = v => { if (v instanceof Date) { const h = v.getHours(), m = v.getMinutes(), s = v.getSeconds(); return s ? h * 3600 + m * 60 + s : h * 60 + m; } if (typeof v === 'number') return v < 1 ? Math.round(v * 1440) : Math.round(v); const p = String(v || '').trim().split(':').map(Number); return p.some(isNaN) ? 0 : p.reduce((a, b) => a * 60 + b, 0); };
   const S = v => v instanceof Date ? `${v.getFullYear()}-${pad(v.getMonth() + 1)}-${pad(v.getDate())} ${pad(v.getHours())}:${pad(v.getMinutes())}:${pad(v.getSeconds())}` : String(v == null ? '' : v).trim();
   const P = rowsOf('포인트'); if (!P.length) { toast('📤 이 파일에 「포인트」 시트가 없습니다'); return; }
-  const vids = {}; rowsOf('영상').forEach(r => { const id = S(r['포인트ID']); if (id) (vids[id] = vids[id] || []).push({ url: S(r['영상 주소']), title: S(r['제목']), ch: S(r['채널']), start: secs(r['시작 시각']), lic: S(r['라이선스']), star: !!S(r['별표']) }); });
+  const vRaw = rowsOf('영상'), vTxt = wb.Sheets['영상'] ? X.utils.sheet_to_json(wb.Sheets['영상'], { defval: '', raw: false }) : [];
+  const startOf = (r, i) => { const v = r['시작 시각']; if (v instanceof Date || typeof v === 'number') { const p = String((vTxt[i] || {})['시작 시각'] || '').split(':').map(Number); if (p.length === 3 && !p.some(isNaN)) return p[2] === 0 ? p[0] * 60 + p[1] : p[0] * 3600 + p[1] * 60 + p[2]; if (typeof v === 'number') return v < 1 ? Math.round(v * 1440) : Math.round(v); } return secs(v); };   // 시간 서식으로 바뀐 「분:초」도 바로 읽기
+  const vids = {}; vRaw.forEach((r, i) => { const id = S(r['포인트ID']); if (id) (vids[id] = vids[id] || []).push({ url: S(r['영상 주소']), title: S(r['제목']), ch: S(r['채널']), start: startOf(r, i), lic: S(r['라이선스']), star: !!S(r['별표']) }); });
   const now = Date.now(), pts = [];
   P.forEach(r => {
     const id = S(r['ID']), lat = +r['위도'], lng = +r['경도']; if (!isFinite(lat) || !isFinite(lng) || (!lat && !lng)) return;
