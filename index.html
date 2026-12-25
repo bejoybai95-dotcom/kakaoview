@@ -1237,8 +1237,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-25f';
-const APP_BUILD = '261225_1049';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-25g';
+const APP_BUILD = '261225_1100';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
@@ -2351,7 +2351,7 @@ function updateStats() {
 // ---------- 자동 전진 ----------
 const angDiff = (a, b) => { const d = Math.abs(((a - b) % 360 + 360) % 360); return d > 180 ? 360 - d : d; };
 
-// 🚧 로드뷰가 없는 구간: 가던 방향 앞쪽(최대 600m)에서 가장 가까운 로드뷰를 찾아 옮긴 뒤 계속 달림
+// 🚧 로드뷰가 없는 구간: 가던 방향 앞쪽(최대 1km)에서 가장 가까운 로드뷰를 찾아 옮긴 뒤 계속 달림
 let gapBusy = false;
 async function skipGap(pos, h) {
   if (gapBusy) return;
@@ -2360,7 +2360,7 @@ async function skipGap(pos, h) {
   const cur = pano.getPano(), la = pos.lat(), lo = pos.lng(), sv = new google.maps.StreetViewService();
   let hit = null;
   try {
-    for (const d of [25, 50, 80, 120, 180, 260, 400, 600]) {
+    for (const d of [25, 50, 80, 120, 180, 260, 400, 600, 800, 1000]) {
       if (!driveTimer) break;
       const t = offset(la, lo, h, d);
       let data = null;
@@ -2372,7 +2372,7 @@ async function skipGap(pos, h) {
     }
   } finally { gapBusy = false; }
   if (!driveTimer) return;
-  if (!hit) { stopDrive(); toast('앞쪽 600m 안에 로드뷰가 없습니다. ← → 로 방향을 돌린 뒤 다시 출발하세요.'); return; }
+  if (!hit) { stopDrive(); toast('앞쪽 1km 안에 로드뷰가 없습니다. ← → 로 방향을 돌린 뒤 다시 출발하세요.'); return; }
   lastPanoId = cur; teleport = true;   // 건너뛴 구간은 선으로 잇지 않음 (새 기록선)
   pano.setPano(hit.pano); setTimeout(() => { try { pano.setPov({ heading: h, pitch: pano.getPov().pitch }); } catch (e) {} }, 300);
   toast(`🚧 로드뷰가 없는 구간 → 앞쪽 ${Math.round(hit.dd)}m 떨어진 곳으로 건너뛰어 계속 갑니다`);
@@ -6396,7 +6396,7 @@ async function step() {
     for (const c of cands.sort((a, b) => Math.abs(a.o) - Math.abs(b.o))) if (!seen.has(c.id)) seen.set(c.id, c);
     cands = [...seen.values()];
     if (!driveTimer && !rf) return;   // 찾는 동안 정지했으면 그만
-    if (!cands.length) { setTimeout(() => skipGap(pos, h), 0); return; }   // 로드뷰가 끊긴 곳: 앞쪽(최대 600m) 가장 가까운 로드뷰로 건너뛰어 계속
+    if (!cands.length) { setTimeout(() => skipGap(pos, h), 0); return; }   // 로드뷰가 끊긴 곳: 앞쪽(최대 1km) 가장 가까운 로드뷰로 건너뛰어 계속
     let pick = cands[0];
     if (cands.length > 1 && isVisited(pick)) { const fresh = cands.find(c => !isVisited(c)); if (fresh) pick = fresh; }
     lastPanoId = cur;

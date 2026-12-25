@@ -43,7 +43,7 @@ async function step() {
     for (const c of cands.sort((a, b) => Math.abs(a.o) - Math.abs(b.o))) if (!seen.has(c.id)) seen.set(c.id, c);
     cands = [...seen.values()];
     if (!driveTimer && !rf) return;   // 찾는 동안 정지했으면 그만
-    if (!cands.length) { setTimeout(() => skipGap(pos, h), 0); return; }   // 로드뷰가 끊긴 곳: 앞쪽(최대 600m) 가장 가까운 로드뷰로 건너뛰어 계속
+    if (!cands.length) { setTimeout(() => skipGap(pos, h), 0); return; }   // 로드뷰가 끊긴 곳: 앞쪽(최대 1km) 가장 가까운 로드뷰로 건너뛰어 계속
     let pick = cands[0];
     if (cands.length > 1 && isVisited(pick)) { const fresh = cands.find(c => !isVisited(c)); if (fresh) pick = fresh; }
     lastPanoId = cur;
