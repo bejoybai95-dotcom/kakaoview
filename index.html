@@ -99,9 +99,9 @@
   #geList button { padding: 4px 8px; font-size: 12px; }
   #bSaveAll.dirty { color: #e8590c; border-color: #e8590c; font-weight: bold; }
   #bSync.on { color: #1a73e8; border-color: #1a73e8; } #bSync.busy { opacity: .6; } #bSync.err { color: #c4302b; border-color: #c4302b; }
-  #syncBox { border: 1px solid #d0d7e2; border-radius: 8px; padding: 8px; margin: 6px 0; background: #f8fafc; }
-  #syncBox input { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #c9d0db; border-radius: 6px; font: inherit; margin: 2px 0 6px; }
-  #syncBox .row { display: flex; gap: 6px; flex-wrap: wrap; }
+  #syncBox, #gsBox { border: 1px solid #d0d7e2; border-radius: 8px; padding: 8px; margin: 6px 0; background: #f8fafc; }
+  #syncBox input, #gsBox input { width: 100%; box-sizing: border-box; padding: 6px 8px; border: 1px solid #c9d0db; border-radius: 6px; font: inherit; margin: 2px 0 6px; }
+  #syncBox .row, #gsBox .row { display: flex; gap: 6px; flex-wrap: wrap; }
   #rList .lcnt { color: #667085; font-size: 11px; white-space: nowrap; } #rList .cdate { color: #98a2b3; font-size: 11px; flex: 0 0 auto !important; }
   #chipVisit.rec { cursor: pointer; color: #fff; }
   #chipHere:empty, .country[hidden] { display: none !important; }
@@ -459,6 +459,15 @@
             <label for="ghTok">토큰 (이 기기 브라우저에만 보관)</label><input id="ghTok" type="password" placeholder="github_pat_로 시작하는 토큰을 붙여 넣기" autocomplete="off" spellcheck="false">
             <div class="row"><button id="ghConnect">🔗 연결</button><button id="ghNow">☁ 지금 맞추기</button><button id="ghOff">연결 끊기</button></div>
             <label style="display:block;margin-top:6px"><input type="checkbox" id="ghAuto" style="width:auto"> 자동으로 맞추기 (앱을 열 때 · 💾 할 때 · 5분마다)</label>
+          </div>
+          <div id="gsBox" class="syncLike">
+            <b>📊 구글 표로 영상 포인트 관리</b> <small id="gsState" style="color:#667085"></small>
+            <div class="keys">영상 점(이름·설명·좌표·레이어·영상 주소)을 구글 표와 양쪽으로 맞춥니다. 엑셀이 필요하면 📥로 받고, 엑셀에서 고친 것은 📤로 다시 넣습니다.</div>
+            <label for="gsUrl">연결 주소 (Apps Script 웹 앱 URL)</label><input id="gsUrl" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false">
+            <label for="gsKey">연결 열쇠 (이 기기 브라우저에만 보관)</label><input id="gsKey" type="password" placeholder="표 메뉴 🗺 지도 연동 → 연결 열쇠 보기" autocomplete="off" spellcheck="false">
+            <div class="row"><button id="gsConnect">🔗 연결</button><button id="gsNow">📊 지금 맞추기</button><button id="gsOpen">표 열기</button></div>
+            <div class="row" style="margin-top:6px"><button id="gsXOut">📥 엑셀로 받기</button><button id="gsXIn">📤 엑셀에서 가져오기</button><button id="gsOff">연결 끊기</button></div>
+            <input type="file" id="gsFile" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
           </div>
           <button id="bBackup">💾 백업 파일로 저장 (.json)</button>
           <button id="bRestore">📂 백업 파일 불러오기</button>
@@ -1226,8 +1235,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-24v';
-const APP_BUILD = '261224_2334';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-25a';
+const APP_BUILD = '261225_0858';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
@@ -1847,7 +1856,7 @@ function drawVids() {
 let vidNow = null, vidShowAll = false;
 const isKoLink = l => /[\uac00-\ud7a3]/.test((l.title || '') + ' ' + (l.ch || '')) || /(^|\.)(naver\.com|brunch\.co\.kr|tistory\.com|daum\.net|kakao\.com)$/.test(hostOf(l.u) || '') || /(^|\/)ko(\/|$)/.test((l.u || '').replace(/^https?:\/\/[^/]+/, ''));
 function vidSorted(sh) { return sh.vlinks.map((l, i) => [l, i]).sort((a, b) => (b[0].star ? 1 : 0) - (a[0].star ? 1 : 0) || (isKoLink(b[0]) ? 1 : 0) - (isKoLink(a[0]) ? 1 : 0) || a[1] - b[1]); }
-async function vidSave(sh) { if (FLOAT) { await DB.setSetting('shots', shots).catch(console.error); drawVids(); return; } await saveShots(); markLayer(sh.layer || 'LT'); drawVids(); }
+async function vidSave(sh) { if (sh && !gsApplying) sh.mt = Date.now(); if (FLOAT) { await DB.setSetting('shots', shots).catch(console.error); drawVids(); return; } await saveShots(); markLayer(sh.layer || 'LT'); drawVids(); gsDirty(); }
 function openVidCard(sh, keepPlayer) {
   vidNow = sh; const c = $('vidCard');
   if (!keepPlayer) { vidShowAll = false; c.querySelector('.vcPlayer').innerHTML = ''; c.querySelector('.vcPlayer').style.display = 'none'; }
@@ -4468,6 +4477,181 @@ async function attachPhoto(sh, file) {
 $('psPick').onclick = () => { $('psAsk').style.display = 'none'; pickPhotoFor(psAskShot); };
 $('psLater').onclick = () => { $('psAsk').style.display = 'none'; toast('나중에 📋 캡처 목록에서 🖼 사진 넣기로 넣을 수 있어요'); };
 // ☁ 화면 설정 맞추기 (sync/ui.json · 더 나중에 바꾼 쪽을 따름)
+// ---------- 📊 구글 표(영상 포인트 원본) 연동 · 📥 엑셀로 받기 · 📤 엑셀에서 가져오기 ----------
+const gsUrl = () => lsGet('kvt_gs_url') || '', gsKey = () => lsGet('kvt_gs_key') || '';
+const gsOn = () => !!(gsUrl() && gsKey());
+let gsBusy = false, gsAgain = false, gsT = 0, gsApplying = false, gsLast = 0;
+function gsState(t, cls) { const e = $('gsState'); if (e) { e.textContent = t; e.style.color = cls === 'err' ? '#c92a2a' : cls === 'ok' ? '#2b8a3e' : '#667085'; } }
+function gsDirty() { if (gsApplying || FLOAT || !gsOn()) return; clearTimeout(gsT); gsT = setTimeout(() => gsSync('auto'), 4000); }
+const gsWhen = () => { const d = new Date(); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; };
+function gsOut(sh) {
+  const L = layerOf(sh.layer || 'LT');
+  if (!sh.gid && !sh.gtmp) sh.gtmp = 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  return { id: sh.gid || '', tmp: sh.gid ? '' : sh.gtmp, layer: L ? L.name : (sh.dir || ''), ord: sh.ord == null ? '' : sh.ord, name: sh.memo || '', note: sh.note || '', lat: +sh.lat, lng: +sh.lng,
+    country: sh.addr || '', city: sh.city || '', tags: sh.tags || '', created: sh.when || '', mt: sh.mt || 0, status: '사용',
+    videos: (sh.vlinks || []).map(l => ({ url: l.u, title: l.title || '', ch: l.ch || '', start: l.t || 0, lic: l.lic || '', star: !!l.star })) };
+}
+function gsLinks(vs) {
+  return (vs || []).filter(o => o && /^https?:\/\//i.test(o.url || '')).map(o => { const l = mkVLink(o.url, o.title || '', o.ch || '', 'me'); if (+o.start) l.t = +o.start; if (o.lic) l.lic = o.lic; if (o.star) l.star = true; return l; });
+}
+function gsLayerFor(name, LS) {
+  name = cleanName(name) || '🎬 영상 가이드';
+  let L = layers.find(x => x.name === name);
+  if (!L) { const m = (LS || []).find(x => x.name === name); L = addLayer(name, m && /^#[0-9a-f]{6}$/i.test(m.color) ? m.color : '#e53935'); if (m && m.note) L.note = m.note; if (m) L.gmt = m.mt || 0; }
+  return L;
+}
+// 표(또는 엑셀) 내용을 이 앱에 반영
+function gsApply(rows, LS, ids) {
+  const vids = shots.filter(isVid), byG = {};
+  vids.forEach(sh => { if (sh.gid) byG[sh.gid] = sh; });
+  if (ids) vids.forEach(sh => { if (!sh.gid && sh.gtmp && ids[sh.gtmp]) { sh.gid = ids[sh.gtmp]; delete sh.gtmp; byG[sh.gid] = sh; } });
+  const touched = new Set(); let add = 0, upd = 0, del = 0;
+  for (const r of rows || []) {
+    if (!r || !r.id) continue;
+    let sh = byG[r.id];
+    if (!sh) {   // 이름 같고 20m 안이면 같은 점 (GPX로 옮겨 오며 ID가 빠진 경우)
+      sh = vids.find(x => !x.gid && (x.memo || '') === (r.name || '') && dist(x.lat, x.lng, r.lat, r.lng) < 20);
+      if (sh) { sh.gid = r.id; delete sh.gtmp; byG[r.id] = sh; }
+    }
+    if (r.status === '삭제') {
+      if (sh && !((sh.mt || 0) > r.mt)) { const k = shots.indexOf(sh); if (k >= 0) { shots.splice(k, 1); touched.add(sh.layer || 'LT'); del++; } }
+      continue;
+    }
+    if (sh && (sh.mt || 0) >= r.mt) continue;
+    const L = gsLayerFor(r.layer, LS);
+    if (!sh) {
+      sh = { lat: +r.lat, lng: +r.lng, when: r.created || gsWhen(), addr: r.country || countryAt(+r.lat, +r.lng) || '', memo: cleanName(r.name) || '영상 점', file: '', inFolder: false, vlinks: [], layer: L.id, dir: L.name, dev: DEV, gid: r.id };
+      shots.push(sh); byG[r.id] = sh; add++;
+    } else { if (sh.layer && sh.layer !== L.id) touched.add(sh.layer); upd++; }
+    sh.lat = +r.lat; sh.lng = +r.lng; sh.memo = cleanName(r.name) || sh.memo; sh.layer = L.id; sh.dir = L.name;
+    if (r.note) sh.note = r.note; else delete sh.note;
+    if (r.country) sh.addr = r.country;
+    if (r.city) sh.city = r.city; else delete sh.city;
+    if (r.tags) sh.tags = r.tags; else delete sh.tags;
+    if (r.ord !== '' && r.ord != null && isFinite(+r.ord)) sh.ord = +r.ord; else delete sh.ord;
+    sh.vlinks = gsLinks(r.videos); sh.mt = r.mt; touched.add(L.id);
+  }
+  for (const m of LS || []) {   // 레이어 설명 · 색
+    const L = layers.find(x => x.name === m.name); if (!L || !(m.mt > (L.gmt || 0))) continue;
+    if (m.note) L.note = m.note; else delete L.note;
+    if (/^#[0-9a-f]{6}$/i.test(m.color || '')) L.color = m.color;
+    L.gmt = m.mt; touched.add(L.id);
+  }
+  return { add, upd, del, touched };
+}
+async function gsSave(res) {
+  gsApplying = true;
+  try { await saveLayers(); await saveShots(); res.touched.forEach(id => markLayer(id)); drawVids(); renderRoutes(); if (vidNow && $('vidCard').style.display !== 'none') { const v = shots.includes(vidNow) ? vidNow : null; if (v) openVidCard(v, true); else $('vidCard').style.display = 'none'; } }
+  finally { gsApplying = false; }
+}
+async function gsPost(body) {
+  const r = await fetch(gsUrl(), { method: 'POST', body: JSON.stringify(Object.assign({ key: gsKey() }, body)) });
+  if (!r.ok) throw new Error('HTTP ' + r.status);
+  const t = await r.text(); let j; try { j = JSON.parse(t); } catch (e) { throw new Error(/<html/i.test(t) ? 'page' : 'json'); }
+  if (!j.ok) throw new Error(j.err || 'fail');
+  return j;
+}
+async function gsSync(why, extra) {
+  if (FLOAT || !gsOn()) return false;
+  if (gsBusy) { gsAgain = true; return false; }
+  gsBusy = true; gsState('맞추는 중…');
+  try {
+    const vids = shots.filter(isVid);
+    let known = {}; try { known = JSON.parse(lsGet('kvt_gs_known') || '{}') || {}; } catch (e) {}
+    // GPX로 다시 들어와 ID가 빠진 점은 지난번 표와 이름 · 위치로 다시 짝짓기
+    vids.forEach(sh => { if (sh.gid) return; for (const id in known) { const k = known[id]; if (k && k.n === (sh.memo || '') && dist(sh.lat, sh.lng, k.a, k.o) < 20 && !vids.some(x => x.gid === id)) { sh.gid = id; delete sh.gtmp; break; } } });
+    const have = new Set(vids.map(sh => sh.gid).filter(Boolean)), now = Date.now();
+    const points = vids.map(gsOut);
+    for (const id in known) if (!have.has(id)) points.push({ id, status: '삭제', mt: now });   // 이 앱에서 지운 점
+    const inLayers = new Set(vids.map(sh => sh.layer || 'LT'));
+    const lay = layers.filter(L => inLayers.has(L.id)).map(L => ({ name: L.name, note: L.note || '', color: L.color || '', mt: L.gmt || 0 }));
+    const j = await gsPost({ points: (extra && extra.points) ? extra.points.concat(points) : points, layers: (extra && extra.layers) ? extra.layers.concat(lay) : lay, by: DEVNAME });
+    const res = gsApply(j.points, j.layers, j.ids);
+    const k2 = {}; shots.filter(isVid).forEach(sh => { if (sh.gid) k2[sh.gid] = { n: sh.memo || '', a: +(+sh.lat).toFixed(6), o: +(+sh.lng).toFixed(6) }; });
+    lsSet('kvt_gs_known', JSON.stringify(k2));
+    if (j.sheetUrl) lsSet('kvt_gs_sheet', j.sheetUrl);
+    await gsSave(res);
+    gsLast = Date.now(); lsSet('kvt_gs_last', String(gsLast));
+    const msg = [res.add && `새 점 ${res.add}`, res.upd && `고침 ${res.upd}`, res.del && `지움 ${res.del}`].filter(Boolean).join(' · ');
+    gsState(`마지막 맞춤 ${new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })}${msg ? ' · ' + msg : ''}`, 'ok');
+    if (why === 'button' || msg) toast(`📊 구글 표와 맞췄습니다${msg ? ' · ' + msg : ' · 바뀐 것 없음'}`);
+    return true;
+  } catch (e) {
+    console.warn(e);
+    const t = e.message === 'key' ? '연결 열쇠가 맞지 않습니다' : e.message === 'page' ? '연결 주소가 웹 앱 주소가 아니거나, 배포의 액세스가 「모든 사용자」가 아닙니다' : navigator.onLine === false ? '인터넷이 끊겨 있습니다 (연결되면 다시 맞춥니다)' : '표에 닿지 못했습니다 (' + e.message + ')';
+    gsState('⚠ ' + t, 'err'); if (why === 'button') toast('📊 ' + t);
+    return false;
+  } finally {
+    gsBusy = false;
+    if (gsAgain) { gsAgain = false; setTimeout(() => gsSync('auto'), 1500); }
+  }
+}
+// 📥 엑셀로 받기
+async function loadXlsxLib() {
+  if (window.XLSX) return window.XLSX;
+  await new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js'; s.onload = ok; s.onerror = () => no(new Error('엑셀 도구를 불러오지 못했습니다 (인터넷 확인)')); document.head.appendChild(s); });
+  return window.XLSX;
+}
+const mmss = t => { t = Math.round(+t || 0); if (!t) return ''; const h = Math.floor(t / 3600), m = Math.floor(t % 3600 / 60), s = t % 60; return (h ? h + ':' + pad(m) : m) + ':' + pad(s); };
+async function gsExportXlsx() {
+  const url = lsGet('kvt_gs_sheet');
+  if (gsOn() && url) { await gsSync('auto'); const id = (/\/d\/([^/]+)/.exec(url) || [])[1]; if (id) { window.open(`https://docs.google.com/spreadsheets/d/${id}/export?format=xlsx`, '_blank'); toast('📥 구글 표를 엑셀(.xlsx)로 내려받습니다'); return; } }
+  const X = await loadXlsxLib(), vids = shots.filter(isVid);
+  const P = [['ID', '레이어', '순서', '이름', '설명', '위도', '경도', '국가', '도시', '태그', '만든날', '고친날', '상태']], V = [['포인트ID', '영상 주소', '제목', '채널', '시작 시각', '라이선스', '별표']], LL = [['레이어', '설명', '색', '고친날']];
+  vids.forEach(sh => { const o = gsOut(sh), id = o.id || o.tmp; P.push([id, o.layer, o.ord, o.name, o.note, o.lat, o.lng, o.country, o.city, o.tags, o.created, o.mt ? new Date(o.mt) : '', '사용']); o.videos.forEach(v => V.push([id, v.url, v.title, v.ch, mmss(v.start), v.lic, v.star ? '★' : ''])); });
+  const used = new Set(vids.map(sh => sh.layer || 'LT')); layers.filter(L => used.has(L.id)).forEach(L => LL.push([L.name, L.note || '', L.color || '', L.gmt ? new Date(L.gmt) : '']));
+  const wb = X.utils.book_new();
+  [['포인트', P, [9, 18, 6, 18, 40, 11, 11, 10, 10, 14, 19, 19, 7]], ['영상', V, [10, 45, 40, 20, 10, 10, 6]], ['레이어', LL, [22, 50, 10, 19]]].forEach(([n, a, w]) => { const ws = X.utils.aoa_to_sheet(a, { cellDates: true, dateNF: 'yyyy-mm-dd hh:mm:ss' }); ws['!cols'] = w.map(x => ({ wch: x })); X.utils.book_append_sheet(wb, ws, n); });
+  X.writeFile(wb, `영상 포인트 DB_${today()}.xlsx`);
+  toast(`📥 영상 포인트 ${vids.length}개를 엑셀로 저장했습니다${gsOn() ? '' : ' (구글 표 연결 전이라 이 기기 기록으로 만들었습니다)'}`);
+}
+// 📤 엑셀에서 가져오기 (구글 표에서 받은 것 · 이 앱에서 받은 것 모두)
+async function gsImportXlsx(file) {
+  const X = await loadXlsxLib();
+  const wb = X.read(await file.arrayBuffer(), { cellDates: true });
+  const rowsOf = n => { const ws = wb.Sheets[n]; return ws ? X.utils.sheet_to_json(ws, { defval: '', raw: true }) : []; };
+  const tms = v => v instanceof Date ? v.getTime() : (typeof v === 'number' ? Math.round((v - 25569) * 864e5 + new Date().getTimezoneOffset() * 6e4) : (v ? (Date.parse(String(v).replace(' ', 'T')) || 0) : 0));
+  const secs = v => { if (v instanceof Date) { const h = v.getHours(), m = v.getMinutes(), s = v.getSeconds(); return s ? h * 3600 + m * 60 + s : h * 60 + m; } if (typeof v === 'number') return v < 1 ? Math.round(v * 1440) : Math.round(v); const p = String(v || '').trim().split(':').map(Number); return p.some(isNaN) ? 0 : p.reduce((a, b) => a * 60 + b, 0); };
+  const S = v => v instanceof Date ? `${v.getFullYear()}-${pad(v.getMonth() + 1)}-${pad(v.getDate())} ${pad(v.getHours())}:${pad(v.getMinutes())}:${pad(v.getSeconds())}` : String(v == null ? '' : v).trim();
+  const P = rowsOf('포인트'); if (!P.length) { toast('📤 이 파일에 「포인트」 시트가 없습니다'); return; }
+  const vids = {}; rowsOf('영상').forEach(r => { const id = S(r['포인트ID']); if (id) (vids[id] = vids[id] || []).push({ url: S(r['영상 주소']), title: S(r['제목']), ch: S(r['채널']), start: secs(r['시작 시각']), lic: S(r['라이선스']), star: !!S(r['별표']) }); });
+  const now = Date.now(), pts = [];
+  P.forEach(r => {
+    const id = S(r['ID']), lat = +r['위도'], lng = +r['경도']; if (!isFinite(lat) || !isFinite(lng) || (!lat && !lng)) return;
+    const real = /^P\d+$/.test(id);
+    pts.push({ id: real ? id : '', tmp: real ? '' : (id || 'x' + pts.length), layer: S(r['레이어']), ord: r['순서'] === '' ? '' : +r['순서'], name: S(r['이름']), note: S(r['설명']), lat, lng, country: S(r['국가']), city: S(r['도시']), tags: S(r['태그']), created: S(r['만든날']), mt: tms(r['고친날']) || now, status: S(r['상태']) === '삭제' ? '삭제' : '사용', videos: vids[id] || [] });
+  });
+  const LS = rowsOf('레이어').map(r => ({ name: S(r['레이어']), note: S(r['설명']), color: S(r['색']), mt: tms(r['고친날']) })).filter(x => x.name);
+  if (!confirm(`📤 '${file.name}'에서 영상 포인트 ${pts.length}개를 가져올까요?\n같은 ID는 「고친날」이 더 늦은 쪽으로 맞춥니다.${gsOn() ? '\n구글 표에도 함께 반영합니다.' : ''}`)) return;
+  if (gsOn()) { const ok = await gsSync('button', { points: pts, layers: LS }); if (ok) toast(`📤 엑셀 ${pts.length}개를 구글 표와 지도에 반영했습니다`); return; }
+  // 연결 전: 이 기기에만
+  const ids = {}, rows = pts.map(p => { if (!p.id) { p.id = 'X' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); ids[p.tmp] = p.id; } return p; });
+  const res = gsApply(rows, LS, ids); await gsSave(res);
+  toast(`📤 엑셀에서 가져왔습니다 · 새 점 ${res.add} · 고침 ${res.upd} · 지움 ${res.del}`);
+}
+function gsInit() {
+  if (FLOAT || !$('gsBox')) return;
+  $('gsUrl').value = gsUrl(); $('gsKey').value = gsKey() ? '••••••••' : '';
+  const last = +lsGet('kvt_gs_last') || 0;
+  gsState(gsOn() ? (last ? `마지막 맞춤 ${new Date(last).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })}` : '연결됨 · 아직 맞추지 않음') : '연결 안 됨');
+  $('gsConnect').onclick = async () => {
+    const u = $('gsUrl').value.trim(), k = $('gsKey').value.trim();
+    if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(u)) { alert('연결 주소는 https://script.google.com/macros/s/…/exec 처럼 생긴 「웹 앱 URL」입니다'); return; }
+    if (!k || k === '••••••••') { if (!gsKey()) { alert('연결 열쇠를 붙여 넣어 주세요 (표 위 메뉴 🗺 지도 연동 → 연결 열쇠 보기)'); return; } } else lsSet('kvt_gs_key', k);
+    lsSet('kvt_gs_url', u); $('gsKey').value = '••••••••';
+    if (await gsSync('button')) toast('📊 구글 표와 연결했습니다 · 이제 영상 점을 고치면 표에도, 표를 고치면 지도에도 들어갑니다');
+  };
+  $('gsNow').onclick = () => { if (!gsOn()) { alert('먼저 연결 주소와 연결 열쇠를 넣고 🔗 연결을 누르세요'); return; } gsSync('button'); };
+  $('gsOpen').onclick = () => { const u = lsGet('kvt_gs_sheet'); if (u) window.open(u, '_blank'); else alert('아직 표와 한 번도 맞추지 않았습니다. 🔗 연결을 먼저 누르세요'); };
+  $('gsXOut').onclick = () => gsExportXlsx().catch(e => toast('📥 ' + e.message));
+  $('gsXIn').onclick = () => $('gsFile').click();
+  $('gsFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) gsImportXlsx(f).catch(err => { console.warn(err); toast('📤 엑셀을 읽지 못했습니다: ' + err.message); }); };
+  $('gsOff').onclick = () => { if (!confirm('이 기기에서 구글 표 연결을 끊을까요?\n(표와 이 기기의 영상 점은 그대로 남습니다)')) return; ['kvt_gs_url', 'kvt_gs_key'].forEach(k => localStorage.removeItem(k)); $('gsUrl').value = ''; $('gsKey').value = ''; gsState('연결 안 됨'); toast('📊 구글 표 연결을 끊었습니다'); };
+  if (gsOn()) setTimeout(() => gsSync('auto'), 8000);
+  setInterval(() => { if (gsOn() && !document.hidden && Date.now() - gsLast > 55 * 1000) gsSync('auto'); }, 60 * 1000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && gsOn() && Date.now() - gsLast > 20 * 1000) gsSync('auto'); });
+  window.addEventListener('online', () => { if (gsOn()) gsSync('auto'); });
+}
 async function syncUI() {
   const f = await gh('contents/kakao/sync/ui.json', { ok404: true }); const sha = f && f.sha;
   const re = f ? JSON.parse(await gh('contents/kakao/sync/ui.json', { raw: true })) : null;
@@ -4545,6 +4729,7 @@ async function fixAlbumLinksOnce() {
 }
 function syncInit() {
   if (FLOAT) return;
+  try { gsInit(); } catch (e) { console.warn(e); }
   fixAlbumLinksOnce();
   $('ghRepo').value = ghRepo() || 'bejoybai95-dotcom/streetview-data'; $('ghTok').value = ghTok() ? '••••••••' : '';
   $('ghAuto').checked = lsGet('kvt_gh_auto') !== '0';
@@ -4713,7 +4898,7 @@ function renderRoutes() {
       if (act === 'ledit') { if (activeLayer !== L.id) setActiveLayer(L.id, true); layerEdStart(L.id); return; }
       if (act === 'note') {
         const t2 = await noteDlg(`📝 '${L.name}' 레이어 설명`, L.note || '', '이 레이어(테마)가 어떤 모음인지 · 누구에게 좋은지 · 다니는 순서나 팁 등', () => suggestLayerNote(L));
-        if (t2 === null) return; if (t2) L.note = t2; else delete L.note; await saveLayers(); markLayer(L.id); renderRoutes(); toast('📝 레이어 설명을 저장했습니다 · 💾 레이어 저장 때 GPX에도 들어갑니다'); return;
+        if (t2 === null) return; if (t2) L.note = t2; else delete L.note; L.gmt = Date.now(); gsDirty(); await saveLayers(); markLayer(L.id); renderRoutes(); toast('📝 레이어 설명을 저장했습니다 · 💾 레이어 저장 때 GPX에도 들어갑니다'); return;
       }
       if (act === 'ren') {
         const v2 = prompt('레이어 이름', L.name); if (v2 === null) return; const nn = cleanName(v2); if (!nn || nn === L.name) return;
