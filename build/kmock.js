@@ -53,6 +53,7 @@
   const Status = { OK: 'OK', ZERO_RESULT: 'ZERO_RESULT', ERROR: 'ERROR' };
   class Geocoder {
     coord2Address(lng, lat, cb) { window.__kgeo = (window.__kgeo || 0) + 1; setTimeout(() => cb([{ address: { region_1depth_name: lat > 37 ? '서울' : '부산', region_2depth_name: lat > 37 ? '중구' : '해운대구', region_3depth_name: '테스트동' }, road_address: null }], Status.OK), 2); }
+    coord2RegionCode(lng, lat, cb) { window.__krg = (window.__krg || 0) + 1; setTimeout(() => cb(lat > 37 ? [{ region_type: 'H', region_1depth_name: '서울특별시', region_2depth_name: '중구' }, { region_type: 'B', region_1depth_name: '서울특별시', region_2depth_name: '중구' }] : lat > 36.3 ? [{ region_type: 'B', region_1depth_name: '대전광역시', region_2depth_name: '대덕구' }] : [{ region_type: 'B', region_1depth_name: '세종특별자치시', region_2depth_name: '' }], Status.OK), 3); }
     addressSearch(q, cb) { setTimeout(() => cb([{ x: '126.97', y: '37.56', address_name: '서울 중구 ' + q }], Status.OK), 2); }
   }
   class Places { keywordSearch(q, cb) { setTimeout(() => cb(q === '없음' ? [] : [{ x: '126.9780', y: '37.5665', place_name: q + ' 1', road_address_name: '서울 중구', address_name: '' }, { x: '129.16', y: '35.16', place_name: q + ' 2', road_address_name: '부산', address_name: '' }], q === '없음' ? Status.ZERO_RESULT : Status.OK), 2); } }

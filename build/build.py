@@ -112,6 +112,14 @@ R("""        <div id="rList"></div>
 # 이름표를 카카오 지도 위에 (위치는 카카오가 잡음)
 R("  .shotMemo { position: absolute; transform: translateY(-50%);", "  .shotMemo.kmemo { position: static; transform: translateX(16px); }\n  .shotMemo { position: absolute; transform: translateY(-50%);")
 
+# ---------- 4b. 🌍 국가 → 🏙 지역(지자체: 시도_시군구) 보기 ----------
+R("const AREA_ALL = '모든 나라', AREA_NONE = '나라 미정';", "const AREA_ALL = '모든 지역', AREA_NONE = '지역 미정';")
+R("function areaOf(lat, lng) { return ctyOf(lat, lng); }", "function areaOf(lat, lng) { return areaOfK(lat, lng); }")
+R("function routeArea(r) { return r.country || (r.pts && r.pts.length ? ctyOf(+r.pts[0][0], +r.pts[0][1]) : '나라 미정'); }",
+  "function routeArea(r) { return r.pts && r.pts.length ? areaOfK(+r.pts[0][0], +r.pts[0][1]) : AREA_NONE; }")
+m = re.search(r'<label for="rCty" title="[^"]*">🌍 국가</label>', s); assert m, 'rCty label'
+s = s[:m.start()] + '<label for="rCty" title="고른 지자체(시도_시군구) 안의 선·📷·영상 점만 지도에 보이고, 지도는 그 지역에 맞춰 크게 보입니다 (레이어 파일은 그대로)">🏙 지역</label>' + s[m.end():]
+
 # ---------- 5. 카카오 전용 함수로 바꾸기 ----------
 for fn in ['memoLabel', 'pxToLL', 'step', 'doSearch', 'capGroupNow']:
     remove_fn(fn)

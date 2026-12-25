@@ -169,3 +169,50 @@ $('bndIn').onchange = async ev => {
     toast(`🗺 경계 ${bndItems.length}개를 겹쳐 그렸습니다 (경계·이름표를 누르면 설명)`);
   } catch (err) { alert('경계 GPX를 읽지 못했습니다: ' + err.message); }
 };
+// ---------- 🏙 지역(지자체) 보기: 좌표 → '대전광역시_대덕구' (카카오 행정구역, 약 500m 칸마다 한 번 묻고 기억) ----------
+const RGN_KEY = 'kvt_rgn', RGN_STEP = 0.005;
+let rgnCache = (() => { try { return JSON.parse(localStorage.getItem(RGN_KEY) || '{}') || {}; } catch (e) { return {}; } })();
+const rgnQ = [], rgnWait = new Set(); let rgnBusy = 0, rgnRedrawT = null, rgnSaveT = null;
+const rgnKey = (lat, lng) => (Math.round(lat / RGN_STEP) * RGN_STEP).toFixed(3) + ',' + (Math.round(lng / RGN_STEP) * RGN_STEP).toFixed(3);
+function rgnName(r1, r2) {
+  r1 = String(r1 || '').trim(); r2 = String(r2 || '').trim();
+  if (!r1) return '';
+  return r2 ? `${r1}_${r2.replace(/\s+/g, ' ')}` : r1;   // 세종특별자치시처럼 시군구가 없으면 시도만
+}
+function rgnPump() {
+  const S = window.kakao && kakao.maps && kakao.maps.services;
+  if (!S) return;
+  const geo = rgnPump.g || (rgnPump.g = new S.Geocoder());
+  while (rgnBusy < 4 && rgnQ.length) {
+    const k = rgnQ.shift(), [la, lo] = k.split(',').map(Number); rgnBusy++;
+    let done = false;
+    const fin = name => {
+      if (done) return; done = true; rgnBusy--; rgnWait.delete(k);
+      if (name !== null) { rgnCache[k] = name; clearTimeout(rgnSaveT); rgnSaveT = setTimeout(() => { try { localStorage.setItem(RGN_KEY, JSON.stringify(rgnCache)); } catch (e) {} }, 800); }
+      rgnDirty = true; clearTimeout(rgnRedrawT); rgnRedrawT = setTimeout(rgnRedraw, 600);
+      rgnPump();
+    };
+    try {
+      geo.coord2RegionCode(lo, la, (res, st) => {
+        if (st === S.Status.ZERO_RESULT) return fin('');   // 바다·나라 밖
+        if (st !== S.Status.OK || !res || !res.length) return fin(null);
+        const b = res.find(x => x.region_type === 'B') || res[0];
+        fin(rgnName(b.region_1depth_name, b.region_2depth_name));
+      });
+    } catch (e) { fin(null); }
+    setTimeout(() => fin(null), 6000);
+  }
+}
+let rgnDirty = false;
+function rgnRedraw() {   // 지역 이름을 새로 알면: 지역 목록만 다시 (카드가 닫히지 않게 점은 지역을 고른 때만 다시 그림)
+  if (!rgnDirty) return; rgnDirty = false;
+  if (document.activeElement && document.activeElement.id === 'rCty') { rgnRedrawT = setTimeout(() => { rgnDirty = true; rgnRedraw(); }, 1500); return; }
+  try { renderRoutes(); if (ctyF()) rebuildShotMarkers(); } catch (e) {}
+}
+function areaOfK(lat, lng) {
+  if (!isFinite(lat) || !isFinite(lng)) return AREA_NONE;
+  const k = rgnKey(+lat, +lng), v = rgnCache[k];
+  if (v !== undefined) return v || AREA_NONE;
+  if (!rgnWait.has(k)) { rgnWait.add(k); rgnQ.push(k); setTimeout(rgnPump, 0); }
+  return '지역 확인 중';
+}
