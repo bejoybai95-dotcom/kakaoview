@@ -1236,8 +1236,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-25b';
-const APP_BUILD = '261225_0957';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-25c';
+const APP_BUILD = '261225_1005';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
@@ -4545,7 +4545,8 @@ const DISPUTES = [
   { id: 'somaliland', name: '소말릴란드', opts: ['소말리아', '소말릴란드'], box: [[8.0, 42.6, 11.5, 49.0]], cty: ['소말릴란드'] },
   { id: 'transn', name: '트란스니스트리아', opts: ['몰도바', '트란스니스트리아'], box: [[46.5, 29.1, 48.2, 30.15]] },
 ];
-const DISPUTE_DEF = { ps: '이스라엘' };   // 사용자가 정함 (2026-12-25)
+// 기준: 한국 외교부 공식 구분 · 단, 팔레스타인 지역은 사용자가 「이스라엘」로 정함 (2026-12-25)
+const DISPUTE_DEF = { ps: '이스라엘', crimea: '우크라이나', donbas: '우크라이나', kosovo: '코소보', taiwan: '대만', somaliland: '소말리아' };
 function disputeRules() { let r = {}; try { r = JSON.parse(lsGet('kvt_dispute') || '{}') || {}; } catch (e) {} return Object.assign({}, DISPUTE_DEF, r); }
 function disputeAt(lat, lng) {
   const c = countryAt(lat, lng) || '';
@@ -4556,7 +4557,7 @@ function askDispute(d) {
     const bg = document.createElement('div');
     bg.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.35);display:flex;align-items:flex-start;justify-content:center;padding-top:12vh';
     bg.innerHTML = `<div style="background:#fff;color:#222;border-radius:12px;padding:16px 18px;width:min(460px,92vw);box-shadow:0 8px 30px rgba(0,0,0,.35);font:14px/1.6 'Malgun Gothic',sans-serif">
-      <b>🌍 이곳은 소속 나라가 애매한 곳입니다</b><div style="margin:6px 0 10px">「${esc(d.name)}」 근처입니다. 어느 나라 레이어에 넣을까요?<br><small style="color:#667085">고른 것을 기억해 다음부터는 묻지 않고, 점에 #분쟁지역 태그를 붙입니다. (설정 → 🌍 애매한 곳 다시 묻기로 바꿀 수 있음)</small></div>
+      <b>🌍 이곳은 소속 나라가 애매한 곳입니다</b><div style="margin:6px 0 10px">「${esc(d.name)}」 근처입니다. 어느 나라 레이어에 넣을까요?<br><small style="color:#667085">기준은 한국 외교부 공식 구분입니다 (이곳은 아직 확인 전 · 모르면 「나중에」를 누르고 물어보세요). 고른 것을 기억해 다음부터는 묻지 않고, 점에 #분쟁지역 태그를 붙입니다. (설정 → 🌍 애매한 곳 다시 묻기로 바꿀 수 있음)</small></div>
       <div data-b style="display:flex;flex-wrap:wrap;gap:6px"></div>
       <div style="text-align:right;margin-top:12px"><button data-no style="padding:6px 14px">나중에 (이번만 레이어 직접 고르기)</button></div></div>`;
     document.body.appendChild(bg);
