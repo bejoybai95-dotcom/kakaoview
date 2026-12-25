@@ -417,7 +417,7 @@
         <div class="layTitle"><small>(◉ 고른 레이어에 기록·그리기·캡처가 들어감 · ☑ 보이기 · 💾 레이어 저장)</small></div>
         <div class="row"><button id="bSaveAll" title="바뀐 레이어를 모두 파일로 저장 (Ctrl+S)">💾 전체 저장</button><button id="bSync" title="GitHub로 다른 기기와 맞추기 (설정은 기록 보관 · 설정)">☁ 맞추기</button><button id="bRNew" title="◉ 레이어에 그리기: 지도를 누를 때마다 점이 이어지고, 다시 누르면 끝·저장">✏️ 그리기</button><button id="bLEdit" title="◉ 레이어의 선을 모두 고치기: 점을 끌어 옮기고 ✔ 수정 완료">🔧 고치기</button><button id="bLNew">＋ 새 레이어</button><button id="bLMerge" title="여러 레이어를 골라 한 레이어로 합치기">🔗 합치기</button><button id="bFixJumps" title="기록 선에서 한 번에 60m 넘게 건너뛰어 직선으로 이어진 곳을 찾아 끊습니다">✂ 튀는 선 정리</button><button id="bVidCty" title="영상 점을 나라 레이어(🎬 나라이름)로 한꺼번에 옮겨 정리 · 나라가 애매한 곳은 먼저 묻습니다">🌍 나라별 정리</button><button id="bCityGuide" title="도시 이름을 넣으면 위키백과의 이름난 명소를 골라 🎬 영상 점으로 깔아 줍니다 (영상은 점마다 유튜브 찾기로)">🎬 도시 영상 가이드</button><button id="bLOpen" title="GPX 파일을 새 레이어로 열기 (원래 이름·설명을 기억했다가 수정본으로 저장)">📂 GPX 열기</button><button id="bRScan" title="바탕화면 앱 폴더의 코스 폴더에 있는 레이어 파일(GPX)을 다시 읽기">📂 코스 폴더 다시 읽기</button>
           <input type="file" id="layIn" accept=".gpx,application/gpx+xml,application/xml,text/xml" multiple hidden></div>
-        <div id="lineSel"><b id="lsTxt"></b><button id="lsDel">🗑 지우기</button><select id="lsMove"><option value="">↪ 다른 레이어로</option></select><button id="lsJoin" title="가까운 끝끼리 이어 한 선으로">🔗 한 선으로 잇기</button><button id="lsClr">✖ 선택 풀기</button></div>
+        <div id="lineSel"><b id="lsTxt"></b><button id="lsEdit" title="고른 선 고치기 (오른쪽 클릭 메뉴와 같음)">✏️ 고치기</button><button id="lsDel">🗑 지우기</button><select id="lsMove"><option value="">↪ 다른 레이어로</option></select><button id="lsJoin" title="가까운 끝끼리 이어 한 선으로">🔗 한 선으로 잇기</button><button id="lsClr">✖ 선택 풀기</button></div>
         <div id="rList"></div>
         <div class="row" style="margin-top:8px">
           <button id="bBndIn" title="GPX 안의 노선을 하나하나 따로, 이름표와 함께 지도에 겹쳐 봅니다 (공원 경계 등)">🗺 경계 GPX 겹쳐 보기</button>
@@ -1238,8 +1238,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-25j';
-const APP_BUILD = '261225_1725';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-25k';
+const APP_BUILD = '261225_2040';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
@@ -1391,7 +1391,7 @@ async function initFloat() {
     else fLineSel(id, e);   // 누르면 고르기만 · 오른쪽 클릭 = 고치기 메뉴
   };
   const fHilite = () => { const S = new Set(selLines); flay.concat([...segLines.values()], segExtra).forEach(pl => { if (!pl.__cid) return; const on = S.has(pl.__cid); pl.setOptions({ strokeWeight: on ? Math.max(8, pl.__w + 4) : pl.__w, strokeOpacity: on ? 1 : pl.__o, zIndex: on ? 30 : undefined }); }); };
-  const fLineSel = (id, e) => { const de = e && e.domEvent, add = !!(de && (de.shiftKey || de.ctrlKey)); selLines = add ? (selLines.includes(id) ? selLines.filter(x => x !== id) : selLines.concat(id)) : [id]; fHilite(); if (!add) toast('☑ 선 하나를 골랐습니다 · 오른쪽 클릭 = 고치기 메뉴 · 빈 곳 클릭 = 선택 해제'); };
+  const fLineSel = (id, e) => { const de = e && e.domEvent, add = !!(de && (de.shiftKey || de.ctrlKey)); if (!add && selLines.length === 1 && selLines[0] === id && e && e.latLng) { window.fLineMenu(id, e); return; } selLines = add ? (selLines.includes(id) ? selLines.filter(x => x !== id) : selLines.concat(id)) : [id]; fHilite(); if (!add) toast('☑ 선 하나를 골랐습니다 · 오른쪽 클릭 = 고치기 메뉴 · 빈 곳 클릭 = 선택 해제'); };
   window.fLineClear = () => { if (!selLines.length) return false; selLines = []; fHilite(); return true; };
   window.fLineMenu = (id, e) => {
     if (st.route.drawing) return;
@@ -3749,9 +3749,11 @@ function showLineSel() {
   $('lsTxt').textContent = `선 ${cs.length}개 선택${len ? ' · ' + fmtLen(len) : ''}${ls.length > 1 ? ` · 레이어 ${ls.length}개` : ''}`;
   $('lsMove').innerHTML = '<option value="">↪ 다른 레이어로</option>' + layers.map(x => `<option value="${x.id}">→ ${esc(x.name)}</option>`).join('');
   $('lsJoin').style.display = cs.length > 1 ? '' : 'none';
+  $('lsEdit').style.display = cs.length === 1 ? '' : 'none';
 }
 function clearLineSel() { if (!selLines.length) return; selLines = []; hiliteLines(); showLineSel(); }
 $('lsClr').onclick = () => clearLineSel();
+$('lsEdit').onclick = () => { const c = courseById(selLines[0]); if (!c) return; clearLineSel(); openCourse(c); };
 async function lineSelDone(msg) { selLines = []; showLineSel(); saveSegMeta(); await saveRoutes(); renderRoutes(); toast(msg); }
 $('lsDel').onclick = async () => {
   const cs = selLines.map(courseById).filter(Boolean); if (!cs.length) return;
@@ -5101,11 +5103,12 @@ function courseClick(id, e) {
 // ☑ 선 고르기: 누르면 그 선만 굵게 표시 · Shift/Ctrl+클릭 = 여러 개 · 빈 곳 클릭 = 해제 · 오른쪽 클릭 = 고치기 메뉴
 function lineSelect(id, e) {
   const de = e && e.domEvent, add = !!(de && (de.shiftKey || de.ctrlKey || de.metaKey));
+  if (!add && selLines.length === 1 && selLines[0] === id && e && e.latLng) { lineMenu(id, e); return; }   // 고른 선을 한 번 더 누르면 메뉴 (폰에서 오른쪽 클릭 대신)
   if (add) selLines = selLines.includes(id) ? selLines.filter(x => x !== id) : selLines.concat(id);
   else selLines = [id];
   hiliteLines(); showLineSel();
   const c = courseById(id), L = c && layerOf(c.layer);
-  if (!add && c) toast(`☑ ${L ? `'${L.name}' 레이어의 ` : ''}선 하나를 골랐습니다${c.pts ? ' · ' + fmtLen(pathLen(c.pts)) : ''} · 오른쪽 클릭 = 고치기 메뉴 · 빈 곳 클릭 = 선택 해제`);
+  if (!add && c) toast(`☑ ${L ? `'${L.name}' 레이어의 ` : ''}선 하나를 골랐습니다${c.pts ? ' · ' + fmtLen(pathLen(c.pts)) : ''} · 오른쪽 클릭(폰: 한 번 더 누르기) = 고치기 메뉴 · 빈 곳 클릭 = 선택 해제`);
 }
 let lineMenuWin = null;
 function lineMenu(id, e) {
