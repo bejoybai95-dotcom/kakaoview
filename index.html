@@ -1237,8 +1237,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-25h';
-const APP_BUILD = '261225_1147';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-25i';
+const APP_BUILD = '261225_1149';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
@@ -1951,7 +1951,7 @@ function pointEditForm(sh) {
       toast(`✏️ '${sh.memo}' 정보를 저장했습니다${gsOn() ? ' · 구글 표에도 반영됩니다' : ''}`);
     } else {
       const memoChanged = name !== (sh.memo || '');
-      if (memoChanged) await changeShotMemo(sh, name); else { await saveShots(); markLayer((shotLayer(sh) || layers[0]).id); toast('✏️ 캡처 정보를 저장했습니다'); }
+      if (memoChanged) await changeShotMemo(sh, name); else { await saveShots(); markLayer((shotLayer(sh) || layers[0]).id); const n2 = await refreshShotFiles(sh); toast('✏️ 캡처 정보를 저장했습니다' + n2); }
       if (infoWin) infoWin.close();
     }
   }
@@ -2722,6 +2722,16 @@ async function renameShotFiles(sh, root) {   // 사진·사진 페이지 파일 
   if (oldPage) { sh.page = stem + '.html'; if (oldPage !== sh.page) { try { await sub.removeEntry(oldPage); } catch (e) {} } }
   return name;
 }
+async function refreshShotFiles(sh) {   // 사진 페이지·앨범을 지금 기록대로 다시 씀 (설명·태그·도시를 고쳤을 때)
+  if (!FS_OK) return '';
+  let dir = await readyDir(); if (!dir && isOwnShot(sh) && sh.file) dir = await askConnect();
+  if (!dir) return ' · 백업 폴더가 연결되지 않아 앨범은 다음에 반영됩니다';
+  try {
+    const root = await capRoot(dir); try { await healShotDirs(root); } catch (e) {}
+    if (sh.page && isOwnShot(sh)) { try { await writePhotoPage(sh.dir ? await root.getDirectoryHandle(sh.dir) : root, sh.page, sh); } catch (e) {} }
+    await writeAlbums(root); return ' · 앨범·사진 페이지에도 반영 (열어 둔 앨범은 F5)';
+  } catch (e) { console.error(e); return ''; }
+}
 async function changeShotMemo(sh, v) {   // 메모 글 + 사진·사진 페이지 파일 이름의 ＜메모＞ + 앨범까지 함께
   const memo = cleanName(v).slice(0, 60); if (memo === (sh.memo || '')) return;
   const L = shotLayer(sh) || layers[0];
@@ -2925,7 +2935,7 @@ async function writePhotoPage(dir, name, sh) {
 <style>body{margin:0;background:#111;color:#eee;font:14px/1.5 "Malgun Gothic",sans-serif;text-align:center}
 img{max-width:100%;max-height:86vh;display:block;margin:0 auto;cursor:pointer} p{margin:10px} a{color:#8ab4f8}</style></head><body>
 <a href="${esc(g)}" title="카카오맵 로드뷰에서 이 장면 열기"><img src="${esc(encodeURIComponent(sh.file))}" alt="${esc(sh.file)}"></a>
-<p>${sh.memo ? '📝 <b>' + esc(sh.memo) + '</b> · ' : ''}<b>${esc(sh.addr || '')}</b> 📍 ${sh.lat.toFixed(6)}, ${sh.lng.toFixed(6)} · ${esc(sh.when)}<br>
+${sh.note ? `<p style="white-space:pre-wrap;max-width:900px;margin:10px auto">${esc(sh.note)}</p>` : ''}${(sh.city || sh.tags) ? `<p style="color:#8ab4f8">${sh.city ? '📍 ' + esc(sh.city) + ' ' : ''}${tagsOf(sh).map(t => '#' + esc(t)).join(' ')}</p>` : ''}<p>${sh.memo ? '📝 <b>' + esc(sh.memo) + '</b> · ' : ''}<b>${esc(sh.addr || '')}</b> 📍 ${sh.lat.toFixed(6)}, ${sh.lng.toFixed(6)} · ${esc(sh.when)}<br>
 사진을 누르면 카카오맵에서 이 장면이 열립니다 · <a href="${esc(g)}">카카오맵에서 열기 ↗</a> · <a href="${esc(myViewerUrl(sh, 2))}">카카오뷰서광풍앱에서 열기</a> · <a href="${esc(webViewerUrl(sh))}">🌐 인터넷 앱에서 열기</a> · <a href="${esc(editUrl(sh, 2))}">✏️ 메모 고치기</a> · <a href="${esc(editUrl(sh, 2, 'del'))}" style="color:#c92a2a">🗑 지우기</a></p>
 </body></html>`;
   const fh = await dir.getFileHandle(name, { create: true });
@@ -3243,7 +3253,7 @@ async function writeAlbum(dir, src0, isRoot, title, fname) {
   <figure data-i="${i}" data-key="${esc(sh.file && (sh.inFolder !== false) ? (sh.dir ? sh.dir + '/' : '') + sh.file : 'p:' + (+sh.lat).toFixed(6) + ',' + (+sh.lng).toFixed(6))}" data-alt="${'p:' + (+sh.lat).toFixed(6) + ',' + (+sh.lng).toFixed(6)}" data-memo="${esc(sh.memo || '')}" data-addr="${esc(sh.addr || '')}" data-when="${esc(sh.when || '')}" data-g="${esc(gmapsPanoUrl(sh))}" data-lat="${(+sh.lat).toFixed(6)}" data-lng="${(+sh.lng).toFixed(6)}" data-appfav="${sh.fav ? 1 : 0}">
     <label class="pk" title="여러 장 고르기"><input type="checkbox" class="pick"></label>
     ${sh.phone || !sh.file || sh.inFolder === false ? `<a class="nophoto" href="${esc(gmapsPanoUrl(sh))}" target="_blank">${sh.want ? '📌 가고 싶은 곳<br><small>아직 사진 없음 · 앱의 「📷 PC로 채우기」로 로드뷰 사진을 만들 수 있습니다</small>' : '📱 폰에서 기록한 장소<br><small>사진은 폰 갤러리에 있습니다</small>'}</a>` : `<a href="${esc(gmapsPanoUrl(sh))}" target="_blank" title="카카오맵 로드뷰에서 이 장면 열기"><img src="${esc(srcOf(sh))}" loading="lazy" alt="${esc(sh.file)}"></a>`}
-    <figcaption><span class="favb" hidden>★ 즐겨찾기</span> ${sh.memo ? '📝 <b>' + esc(sh.memo) + '</b>' : ''}<br><b>${esc(sh.addr || sh.when)}</b>${sh.addr ? ' · ' + esc(sh.when) : ''}<br>
+    <figcaption><span class="favb" hidden>★ 즐겨찾기</span> ${sh.memo ? '📝 <b>' + esc(sh.memo) + '</b>' : ''}${sh.note ? `<br><span style="white-space:pre-wrap">${esc(sh.note)}</span>` : ''}${(sh.city || sh.tags) ? `<br><span style="color:#1a73e8">${sh.city ? '📍 ' + esc(sh.city) + ' ' : ''}${tagsOf(sh).map(t => '#' + esc(t)).join(' ')}</span>` : ''}<br><b>${esc(sh.addr || sh.when)}</b>${sh.addr ? ' · ' + esc(sh.when) : ''}<br>
       📍 ${sh.lat.toFixed(6)}, ${sh.lng.toFixed(6)}<br>
       <a href="${esc(gmapsPanoUrl(sh))}" target="_blank">카카오맵에서 열기 ↗</a> ·
       <a href="${esc(myViewerUrl(sh, up))}">카카오뷰서광풍앱에서 열기</a> · <a href="${esc(webViewerUrl(sh))}">🌐 인터넷 앱</a><br>
