@@ -109,7 +109,8 @@
   #chipFill { pointer-events: auto; cursor: pointer; background: rgba(232,89,12,.92); } #chipFill[hidden] { display: none !important; }
   #vidCard { display: none; flex-direction: column; gap: 6px; position: fixed; right: 12px; bottom: 12px; z-index: 2147483001; width: min(420px, calc(100vw - 24px)); max-height: min(640px, 82vh); overflow: auto; background: #fff; border-radius: 12px; padding: 10px; box-shadow: 0 8px 30px rgba(0,0,0,.35); font-size: 13px; color: #222; }
   body.stack #vidCard { left: 8px; right: 8px; width: auto; bottom: 8px; max-height: 70vh; }
-  #vidCard .vcTop { display: flex; justify-content: space-between; align-items: center; gap: 6px; } #vidCard .vcTop b { font-size: 15px; color: #c62828; } #vidCard .vcTop small { color: #8a92a3; }
+  #vidCard .vcTop { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; flex-wrap: wrap; } #vidCard .vcTop > div:first-child { flex: 1 1 160px; min-width: 0; } #vidCard .vcTop > div:last-child { display: flex; flex-wrap: wrap; justify-content: flex-end; }
+  #vidCard { overflow-x: hidden; } #vidCard .vbtn { flex: 0 0 auto; } #vidCard .vcTop b { font-size: 15px; color: #c62828; } #vidCard .vcTop small { color: #8a92a3; }
   #vidCard .vcTop button { border: 0; background: none; font-size: 15px; cursor: pointer; padding: 2px 4px; }
   #vidCard .vcPlayer { display: none; } #vidCard .vcPlayer iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 8px; background: #000; }
   #vidCard .vpBar { display: flex; justify-content: space-between; align-items: center; margin-top: 3px; } #vidCard .vpBar a { color: #1a73e8; font-size: 12px; } #vidCard .vpBar button { border: 1px solid #c9d0db; background: #fff; border-radius: 6px; cursor: pointer; }
@@ -1242,8 +1243,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-25p';
-const APP_BUILD = '261225_2147';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-26a';
+const APP_BUILD = '261226_0005';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
@@ -1912,10 +1913,16 @@ async function vidSave(sh) { if (sh && !gsApplying) sh.mt = Date.now(); if (FLOA
 function openVidCard(sh, keepPlayer) {
   vidNow = sh; const c = $('vidCard');
   if (!keepPlayer) { vidShowAll = false; c.querySelector('.vcPlayer').innerHTML = ''; c.querySelector('.vcPlayer').style.display = 'none'; }
-  c.querySelector('.vcName').textContent = '▶ ' + (sh.memo || '영상 점');
+  const stc = isStory(sh); c.querySelector('.vcName').textContent = (stc ? '◆ ' : '▶ ') + (sh.memo || '영상 점'); c.querySelector('.vcName').style.color = stc ? '#1971c2' : '';
   const L = shotLayer(sh); c.querySelector('.vcLay').textContent = L ? L.name : '';
   const dsc = c.querySelector('.vcDesc'); if (dsc) { dsc.textContent = sh.note || ''; dsc.style.display = sh.note ? '' : 'none'; }
-  const tg = c.querySelector('.vcTags'); if (tg) { tg.innerHTML = ''; const ts = tagsOf(sh); if (sh.city) { const s0 = document.createElement('span'); s0.textContent = '📍 ' + sh.city; s0.style.cssText = 'font-size:12px;color:#555;padding:1px 6px'; tg.appendChild(s0); } ts.forEach(t => { const b = document.createElement('button'); b.textContent = '#' + t; b.title = '이 태그가 붙은 점만 지도에 보기'; b.style.cssText = `font-size:12px;padding:1px 8px;border-radius:12px;border:1px solid ${tagF() === t ? '#1a73e8' : '#c9d0db'};background:${tagF() === t ? '#e8f0fe' : '#fff'};cursor:pointer`; b.onclick = () => { setTagFilter(tagF() === t ? '' : t); openVidCard(sh, true); }; tg.appendChild(b); }); tg.style.display = ts.length || sh.city ? 'flex' : 'none'; }
+  const tg = c.querySelector('.vcTags'); if (tg) { tg.innerHTML = '';
+    const kb = document.createElement('button'); kb.textContent = stc ? '◆ 주변 이야기 점 ⇄' : '🎬 장소 점 ⇄';
+    kb.title = stc ? '눌러서 🎬 장소 점(그 자리 소개)으로 바꾸기' : '눌러서 ◆ 주변 이야기 점(이 근처 문화·에피소드)으로 바꾸기';
+    kb.style.cssText = `font-size:12px;padding:1px 8px;border-radius:12px;cursor:pointer;border:1px solid ${stc ? '#1971c2' : '#e53935'};background:${stc ? '#e7f1fb' : '#fdecec'};color:${stc ? '#1971c2' : '#c62828'}`;
+    kb.onclick = async () => { const on = !isStory(sh); if (!confirm(on ? `'${sh.memo}'을(를) ◆ 주변 이야기 점으로 바꿀까요?\n(지도에서 파란 세모로 보입니다 · 범위 원은 ✏️ 정보 고치기에서)` : `'${sh.memo}'을(를) 🎬 장소 점으로 바꿀까요?\n(범위 원은 없어집니다)`)) return; setStory(sh, on, on ? storyRad(sh) : 0); await vidSave(sh); openVidCard(sh, true); toast(on ? '◆ 주변 이야기 점으로 바꿨습니다' : '🎬 장소 점으로 바꿨습니다'); };
+    tg.appendChild(kb);
+    const ts = tagsOf(sh).filter(t => t !== STORY_TAG); if (sh.city) { const s0 = document.createElement('span'); s0.textContent = '📍 ' + sh.city; s0.style.cssText = 'font-size:12px;color:#555;padding:1px 6px'; tg.appendChild(s0); } ts.forEach(t => { const b = document.createElement('button'); b.textContent = '#' + t; b.title = '이 태그가 붙은 점만 지도에 보기'; b.style.cssText = `font-size:12px;padding:1px 8px;border-radius:12px;border:1px solid ${tagF() === t ? '#1a73e8' : '#c9d0db'};background:${tagF() === t ? '#e8f0fe' : '#fff'};cursor:pointer`; b.onclick = () => { setTagFilter(tagF() === t ? '' : t); openVidCard(sh, true); }; tg.appendChild(b); }); tg.style.display = 'flex'; }
   const box = c.querySelector('.vcList'); box.innerHTML = '';
   const all = vidSorted(sh), list = vidShowAll ? all : all.slice(0, 5);
   if (!all.length) box.innerHTML = '<div class="vcEmpty">아직 링크가 없습니다 · 아래에 유튜브나 블로그 주소를 붙여 넣으세요</div>';
