@@ -350,7 +350,7 @@
   <div id="floatBar"><b>🗺 지도 창</b><label><input type="checkbox" id="fFollow" checked> 🎯 따라가기</label><label><input type="checkbox" id="fCover"> 파란 선(로드뷰 있는 길)</label><small>지도를 누르면 그 자리로 로드뷰가 이동 (✏️ 그리기 중에는 노선 점 찍기)</small></div>
   <div id="hud"><span class="chip" id="chipDrive"><button type="button" class="cdB" id="cdSlow" title="느리게 (End 키)">🐢</button><span class="cdT" id="cdT" title="눌러서 출발 / 정지 (스페이스바)">⏸ 정지</span><button type="button" class="cdB" id="cdFast" title="빠르게 (Home 키)">🐇</button></span><span class="chip" id="chipVisit">-</span><span class="chip" id="chipFill" hidden title="폰에서 📷로 기록한 곳(사진 없음)을 PC 로드뷰로 같은 자리·같은 방향에서 찍어 채웁니다 · 크롬이 '이 탭 공유'를 한 번 물어요"></span><span class="chip" id="chipHere" title="지금 위치 (나라는 앱 안 국경으로 자동, 도시는 로드뷰 설명에서)"></span><span class="chip" id="chipPoi" title="눌러서 요약 보기"></span></div>
   <div id="poiCard"></div>
-  <div id="vidCard"><div class="vcTop"><div><b class="vcName"></b> <small class="vcLay"></small></div><div><button class="vcRen" title="이름 바꾸기">✏️</button><button class="vcNote" title="설명 쓰기·고치기 (🔊 소리 설명에도 쓰임)">📝</button><button class="vcTag" title="태그 달기 (예: 시장, 야경, 책1장)">🏷</button><button class="vcMove" title="다른 레이어로 옮기기">🗂</button><button class="vcGoSv" title="여기로 로드뷰">🚶</button><button class="vcDelPt" title="이 점 지우기">🗑</button><button class="vcX" title="닫기">✖</button></div></div>
+  <div id="vidCard"><div class="vcTop"><div><b class="vcName"></b> <small class="vcLay"></small></div><div><button class="vcRen" title="정보 고치기 (이름·설명·태그·도시·레이어)">✏️</button><button class="vcNote" title="설명 쓰기·고치기 (🔊 소리 설명에도 쓰임)">📝</button><button class="vcTag" title="태그 달기 (예: 시장, 야경, 책1장)">🏷</button><button class="vcMove" title="다른 레이어로 옮기기">🗂</button><button class="vcGoSv" title="여기로 로드뷰">🚶</button><button class="vcDelPt" title="이 점 지우기">🗑</button><button class="vcX" title="닫기">✖</button></div></div>
     <div class="vcDesc" style="font-size:13px;color:#444;margin:4px 0 6px;white-space:pre-wrap"></div><div class="vcTags" style="display:flex;flex-wrap:wrap;gap:4px;margin:0 0 6px"></div><div class="vcPlayer"></div><div class="vcList"></div>
     <div class="vcAdd"><input class="vcIn" placeholder="유튜브·블로그 주소 붙여 넣기 (여러 개는 띄어서 한 번에)" autocomplete="off"><button class="vcAddB">➕ 추가</button></div>
     <div class="vcFind">🔍 더 찾기: <a class="vsYt" target="svtWebLink">유튜브</a> · <a class="vsNv" target="svtWebLink">네이버 블로그</a> · <a class="vsGg" target="svtWebLink">구글</a></div></div>
@@ -1237,8 +1237,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-25d';
-const APP_BUILD = '261225_1035';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-25e';
+const APP_BUILD = '261225_1041';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
@@ -1914,6 +1914,50 @@ async function vidAddFromInput() {   // 주소 하나 또는 여러 개(띄어�
   toast(n ? `➕ 링크 ${n}개를 넣었습니다${n === 1 && last ? ' · ' + last.slice(0, 30) : ''}${dup ? ` (이미 있던 ${dup}개는 뺐습니다)` : ''}` : '이미 들어 있는 링크입니다');
 }
 // ---------- 🎬 영상 점 직접 찍기: 지도의 🎬 단추 → 지도 클릭 → 이름·설명·유튜브 주소·레이어 ----------
+// ✏️ 지도 위 점(🎬 영상 점 · 📷 캡처)의 정보를 한 창에서 고치기
+function pointEditForm(sh) {
+  const vid = isVid(sh), L0 = shotLayer(sh);
+  const lopts = (vid ? layers.filter(L => /^🎬/.test(L.name)) : layers).map(L => `<option value="${esc(L.id)}"${L0 && L.id === L0.id ? ' selected' : ''}>${esc(L.name)}</option>`).join('');
+  const I = 'width:100%;box-sizing:border-box;padding:7px 8px;border:1px solid #c9d0db;border-radius:8px;font:inherit;margin:3px 0 9px';
+  const bg = document.createElement('div');
+  bg.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.35);display:flex;align-items:flex-start;justify-content:center;padding-top:7vh';
+  bg.innerHTML = `<div style="background:#fff;color:#222;border-radius:12px;padding:16px 18px;width:min(480px,94vw);max-height:86vh;overflow:auto;box-shadow:0 8px 30px rgba(0,0,0,.35);font:14px/1.5 'Malgun Gothic',sans-serif">
+    <b style="color:${vid ? '#c62828' : '#1a73e8'}">✏️ ${vid ? '🎬 영상 점' : '📷 캡처'} 정보 고치기</b> <small style="color:#888">${esc(sh.addr || '')} · ${(+sh.lat).toFixed(5)}, ${(+sh.lng).toFixed(5)}${sh.gid ? ' · ' + esc(sh.gid) : ''}</small>
+    <div style="margin-top:10px">${vid ? '이름' : '메모(이름)'}</div><input data-k="name" maxlength="60" style="${I}" value="${esc(sh.memo || '')}">
+    <div>설명 <small style="color:#888">(🔊 소리 설명에도 쓰임)</small> <button type="button" data-sg style="font-size:12px;padding:2px 8px;background:#fff7e0;border:1px solid #f0c36d;border-radius:8px">💡 추천</button></div><textarea data-k="note" rows="4" style="${I};resize:vertical">${esc(sh.note || '')}</textarea>
+    <div>태그 <small style="color:#888">(쉼표로 여러 개)</small></div><input data-k="tags" style="${I}" value="${esc(tagsOf(sh).join(', '))}">
+    <div>도시</div><input data-k="city" style="${I}" value="${esc(sh.city || '')}">
+    <div>레이어${vid ? '' : ' <small style="color:#888">(캡처는 사진 폴더와 묶여 있어 여기서는 못 옮깁니다)</small>'}</div><select data-k="layer" style="${I}"${vid ? '' : ' disabled'}>${lopts}</select>
+    ${vid ? `<div style="font-size:12px;color:#667085;margin:-4px 0 6px">영상 주소(링크)는 카드 아래 칸에서 넣고, 🗑·⭐·⏱로 고칩니다 · 지금 ${sh.vlinks.length}개</div>` : ''}
+    <div style="text-align:right;margin-top:4px"><button data-no style="padding:6px 14px;margin-right:6px">취소</button><button data-ok style="padding:6px 18px;background:${vid ? '#c62828' : '#1a73e8'};color:#fff;border:0;border-radius:8px">저장</button></div></div>`;
+  document.body.appendChild(bg);
+  const q = k => bg.querySelector(`[data-k="${k}"]`);
+  bg.querySelector('[data-sg]').onclick = async e => { const b = e.target; b.disabled = true; b.textContent = '찾는 중…'; const r = await suggestPointNote(cleanName(q('name').value) || sh.memo || '', +sh.lat, +sh.lng).catch(() => ''); b.disabled = false; b.textContent = '💡 추천'; if (r) q('note').value = (q('note').value.trim() ? q('note').value.trim() + '\n' : '') + r; else toast('💡 추천할 설명을 찾지 못했습니다'); };
+  bg.querySelectorAll('input,textarea,select').forEach(el => el.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') bg.remove(); if (e.key === 'Enter' && el.tagName === 'INPUT') { e.preventDefault(); save(); } }));
+  bg.querySelector('[data-no]').onclick = () => bg.remove();
+  bg.onclick = e => { if (e.target === bg) bg.remove(); };
+  async function save() {
+    const name = cleanName(q('name').value), note = q('note').value.trim(), tags = q('tags').value.split(/[,，#\n]+/), city = q('city').value.trim(), lid = q('layer').value;
+    bg.remove();
+    if (note) sh.note = note; else delete sh.note;
+    setTags(sh, tags);
+    if (city) sh.city = city; else delete sh.city;
+    if (vid) {
+      if (name) sh.memo = name;
+      const from = sh.layer || 'LT', to = layerOf(lid);
+      if (to && to.id !== from) { sh.layer = to.id; sh.dir = to.name; markLayer(from); }
+      await vidSave(sh); renderRoutes();
+      if (vidNow === sh) openVidCard(sh, true);
+      toast(`✏️ '${sh.memo}' 정보를 저장했습니다${gsOn() ? ' · 구글 표에도 반영됩니다' : ''}`);
+    } else {
+      const memoChanged = name !== (sh.memo || '');
+      if (memoChanged) await changeShotMemo(sh, name); else { await saveShots(); markLayer((shotLayer(sh) || layers[0]).id); toast('✏️ 캡처 정보를 저장했습니다'); }
+      if (infoWin) infoWin.close();
+    }
+  }
+  bg.querySelector('[data-ok]').onclick = save;
+  setTimeout(() => q('name').focus(), 50);
+}
 // ---------- 📏 거리 재기 (자) ----------
 let rulerOn = false, rulerPts = [], rulerLine = null, rulerMk = [], rulerChip = null; const rulerBtns = [];
 const fmtDist = m => m < 1000 ? Math.round(m) + ' m' : (m / 1000).toFixed(m < 10000 ? 2 : 1) + ' km';
@@ -2113,7 +2157,7 @@ $('vidCard').querySelector('.vcMove').onclick = async () => {   // 🗂 다른 �
   bg.querySelector('[data-ok]').onclick = async () => { const to = layerOf(se.value); bg.remove(); if (!to || to.id === (sh.layer || 'LT')) return; const from = sh.layer || 'LT'; sh.layer = to.id; sh.dir = to.name; markLayer(from); await vidSave(sh); renderRoutes(); openVidCard(sh, true); toast(`🗂 '${sh.memo}' → '${to.name}' 레이어로 옮겼습니다`); };
 };
 $('vidCard').querySelector('.vcTag').onclick = async () => { const sh = vidNow; if (!sh) return; const t = await tagDlg(sh); if (t === null) return; setTags(sh, t); await vidSave(sh); openVidCard(sh, true); toast(t.length ? '🏷 태그를 저장했습니다: ' + t.map(x => '#' + x).join(' ') : '🏷 태그를 모두 뺐습니다'); };
-$('vidCard').querySelector('.vcRen').onclick = async () => { const sh = vidNow; if (!sh) return; const v = prompt('영상 점 이름', sh.memo || ''); if (v === null) return; sh.memo = cleanName(v) || sh.memo; await vidSave(sh); openVidCard(sh, true); };
+$('vidCard').querySelector('.vcRen').onclick = () => { if (vidNow) pointEditForm(vidNow); };
 $('vidCard').querySelector('.vcDelPt').onclick = async () => { const sh = vidNow; if (!sh) return; if (!confirm(`'${sh.memo}' 영상 점과 링크 ${sh.vlinks.length}개를 지울까요?`)) return; const i = shots.indexOf(sh); if (i >= 0) shots.splice(i, 1); $('vidCard').style.display = 'none'; await vidSave(sh); toast('🗑 영상 점을 지웠습니다'); };
 // 📍 지금 위치 표시 (나라_도시 자동)
 let hereT = null;
@@ -2440,7 +2484,10 @@ function addShotMarker(sh) {
     if (!infoWin) infoWin = new google.maps.InfoWindow();
     const box = document.createElement('div');
     box.style.cssText = 'font:13px/1.5 sans-serif;max-width:240px';
-    box.innerHTML = `<b>📷 ${esc(sh.memo || sh.when)}</b>${sh.memo ? ' · ' + esc(sh.when) : ''}<br>${sh.addr ? sh.addr + '<br>' : ''}<small>${sh.lat.toFixed(6)}, ${sh.lng.toFixed(6)}</small><br><small>${sh.phone ? '📱 폰에서 기록 (사진은 폰 갤러리)' : esc(sh.file)}</small><br>`;
+    box.innerHTML = `<b>📷 ${esc(sh.memo || sh.when)}</b>${sh.memo ? ' · ' + esc(sh.when) : ''}<br>${sh.addr ? esc(sh.addr) + (sh.city ? ' · 📍 ' + esc(sh.city) : '') + '<br>' : ''}${sh.note ? `<div style="white-space:pre-wrap;color:#333;margin:3px 0">${esc(sh.note)}</div>` : ''}${tagsOf(sh).length ? `<div style="color:#1a73e8">${tagsOf(sh).map(t => '#' + esc(t)).join(' ')}</div>` : ''}<small>${sh.lat.toFixed(6)}, ${sh.lng.toFixed(6)}</small><br><small>${sh.phone ? '📱 폰에서 기록 (사진은 폰 갤러리)' : esc(sh.file)}</small><br>`;
+    const ed = document.createElement('a'); ed.href = '#'; ed.textContent = '✏️ 정보 고치기'; ed.style.marginRight = '10px';
+    ed.onclick = ev => { ev.preventDefault(); pointEditForm(sh); };
+    box.appendChild(ed);
     const go = document.createElement('a'); go.href = '#'; go.textContent = '이 장면으로 이동';
     go.onclick = ev => { ev.preventDefault(); infoWin.close(); teleport = true; if (sh.pano) pano.setPano(sh.pano, { lat: sh.lat, lng: sh.lng }); else pano.setPosition({ lat: sh.lat, lng: sh.lng });
       pano.setPov({ heading: sh.heading || 0, pitch: sh.pitch || 0 }); };
