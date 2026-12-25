@@ -461,7 +461,7 @@ function KSHIM_INSTALL() {
     .kiwX { position: absolute; right: 2px; top: 0; border: 0; background: none; font-size: 18px; line-height: 1; cursor: pointer; color: #667085; padding: 4px 6px; }
     .kiwB { padding-right: 14px; max-height: 60vh; overflow: auto; }
     .kcross, .kcross * { cursor: crosshair !important; }
-    .kptr, .kptr * { cursor: pointer !important; }
+    .kptr, .kptr * { cursor: url("data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 width=%2232%22 height=%2232%22 viewBox=%220 0 32 32%22%3E%3Cpath d=%22M10.6 3.2a2.2 2.2 0 0 1 4.4 0V13.4a1.9 1.9 0 0 1 3.8 0V14.6a1.9 1.9 0 0 1 3.8 0V15.8a1.9 1.9 0 0 1 3.8 0V22.5Q26.4 30.4 19 30.4H15.6Q11.6 30.4 9 26.6L4.6 20.2a2 2 0 0 1 3.1-2.5L10.6 20.6Z%22 fill=%22%23ffd43b%22 stroke=%22%234a3200%22 stroke-width=%221.4%22 stroke-linejoin=%22round%22/%3E%3Cpath d=%22M15 13.4V18M18.8 14.6V18.4M22.6 15.8V18.8%22 stroke=%22%234a3200%22 stroke-width=%221%22 stroke-linecap=%22round%22 fill=%22none%22/%3E%3C/svg%3E") 12 2, pointer !important; }
     .kctl > * { pointer-events: auto; }
   `;
   document.head.appendChild(css);
