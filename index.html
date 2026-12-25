@@ -665,7 +665,7 @@ function KSHIM_INSTALL() {
       if ('map' in o) this.setMap(o.map); else this._edit();
     }
     get(k) { return this._o[k]; }
-    setMap(m) { this._map = m || null; this._k.setMap(this._o.visible !== false ? kmapOf(m) : null); this._edit(); }
+    setMap(m) { if (!m && this._map && this._map.getDiv && (hoverShape === this || this._hk)) this._map.getDiv().classList.remove('kptr'); if (!m && hoverShape === this) hoverShape = null; this._map = m || null; this._k.setMap(this._o.visible !== false ? kmapOf(m) : null); this._edit(); }
     getMap() { return this._map; }
     setVisible(v) { this._o.visible = v; this._k.setMap(v ? kmapOf(this._map) : null); this._edit(); } getVisible() { return this._o.visible !== false; }
     setEditable(v) { this._o.editable = !!v; this._edit(); } getEditable() { return !!this._o.editable; }
@@ -675,6 +675,11 @@ function KSHIM_INSTALL() {
       const kn = { click: 'click', mouseover: 'mouseover', mouseout: 'mouseout', mousemove: 'mousemove', mousedown: 'mousedown' }[n];
       if (kn) K.event.addListener(this._k, kn, me => { if (n === 'click') shapeClkAt = Date.now(); this._fire(n, mouseEv(me)); });
       if (n === 'rightclick') { K.event.addListener(this._k, 'mouseover', () => { hoverShape = this; }); K.event.addListener(this._k, 'mouseout', () => { if (hoverShape === this) hoverShape = null; }); }
+      if (n === 'click') {   // 누를 수 있는 선 위에 마우스를 올리면 손가락 모양 (카카오 지도처럼)
+        const div = () => this._map && this._map.getDiv && this._map.getDiv();
+        K.event.addListener(this._k, 'mouseover', () => { const d = div(); if (d && this._o.clickable !== false) d.classList.add('kptr'); });
+        K.event.addListener(this._k, 'mouseout', () => { const d = div(); if (d) d.classList.remove('kptr'); });
+      }
     }
     // 편집 점: 꼭짓점(흰 동그라미) + 점 사이 가운데(흐린 작은 동그라미)
     _edit() {
@@ -969,6 +974,7 @@ function KSHIM_INSTALL() {
     .kiwX { position: absolute; right: 2px; top: 0; border: 0; background: none; font-size: 18px; line-height: 1; cursor: pointer; color: #667085; padding: 4px 6px; }
     .kiwB { padding-right: 14px; max-height: 60vh; overflow: auto; }
     .kcross, .kcross * { cursor: crosshair !important; }
+    .kptr, .kptr * { cursor: pointer !important; }
     .kctl > * { pointer-events: auto; }
   `;
   document.head.appendChild(css);
@@ -1251,8 +1257,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-26h';
-const APP_BUILD = '261226_0834';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-26i';
+const APP_BUILD = '261226_0839';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;

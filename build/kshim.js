@@ -152,7 +152,7 @@ function KSHIM_INSTALL() {
       if ('map' in o) this.setMap(o.map); else this._edit();
     }
     get(k) { return this._o[k]; }
-    setMap(m) { this._map = m || null; this._k.setMap(this._o.visible !== false ? kmapOf(m) : null); this._edit(); }
+    setMap(m) { if (!m && this._map && this._map.getDiv && (hoverShape === this || this._hk)) this._map.getDiv().classList.remove('kptr'); if (!m && hoverShape === this) hoverShape = null; this._map = m || null; this._k.setMap(this._o.visible !== false ? kmapOf(m) : null); this._edit(); }
     getMap() { return this._map; }
     setVisible(v) { this._o.visible = v; this._k.setMap(v ? kmapOf(this._map) : null); this._edit(); } getVisible() { return this._o.visible !== false; }
     setEditable(v) { this._o.editable = !!v; this._edit(); } getEditable() { return !!this._o.editable; }
@@ -162,6 +162,11 @@ function KSHIM_INSTALL() {
       const kn = { click: 'click', mouseover: 'mouseover', mouseout: 'mouseout', mousemove: 'mousemove', mousedown: 'mousedown' }[n];
       if (kn) K.event.addListener(this._k, kn, me => { if (n === 'click') shapeClkAt = Date.now(); this._fire(n, mouseEv(me)); });
       if (n === 'rightclick') { K.event.addListener(this._k, 'mouseover', () => { hoverShape = this; }); K.event.addListener(this._k, 'mouseout', () => { if (hoverShape === this) hoverShape = null; }); }
+      if (n === 'click') {   // 누를 수 있는 선 위에 마우스를 올리면 손가락 모양 (구글 지도처럼)
+        const div = () => this._map && this._map.getDiv && this._map.getDiv();
+        K.event.addListener(this._k, 'mouseover', () => { const d = div(); if (d && this._o.clickable !== false) d.classList.add('kptr'); });
+        K.event.addListener(this._k, 'mouseout', () => { const d = div(); if (d) d.classList.remove('kptr'); });
+      }
     }
     // 편집 점: 꼭짓점(흰 동그라미) + 점 사이 가운데(흐린 작은 동그라미)
     _edit() {
@@ -456,6 +461,7 @@ function KSHIM_INSTALL() {
     .kiwX { position: absolute; right: 2px; top: 0; border: 0; background: none; font-size: 18px; line-height: 1; cursor: pointer; color: #667085; padding: 4px 6px; }
     .kiwB { padding-right: 14px; max-height: 60vh; overflow: auto; }
     .kcross, .kcross * { cursor: crosshair !important; }
+    .kptr, .kptr * { cursor: pointer !important; }
     .kctl > * { pointer-events: auto; }
   `;
   document.head.appendChild(css);
