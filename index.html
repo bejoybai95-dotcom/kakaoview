@@ -254,10 +254,12 @@
   #bPanoCut { width: 68px; height: 68px; margin: 0 8px 8px 0; border-width: 2px; background: transparent !important; border-color: rgba(255,255,255,.45); box-shadow: none; text-shadow: 0 1px 4px rgba(0,0,0,.75); } #bPanoCut .dI { font-size: 30px; } #bPanoCut .dT { display: none; }
   }
   .shotMemo.withNote { white-space: normal; max-width: 230px; border-radius: 10px; }
-  .shotMemo .mnote { font-weight: normal; font-size: 11.5px; line-height: 1.35; color: #333; margin-top: 2px; }
+  .shotMemo .mnote { font-weight: 600; font-size: 11.5px; line-height: 1.35; color: #222; margin-top: 1px; }
   .shotMemo.kmemo { position: static; transform: translateX(16px); }
   .shotMemo { position: absolute; transform: translateY(-50%); cursor: pointer; color: #1d2433; font: bold 12px/1.4 sans-serif; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 3px 8px; border-radius: 12px;
-              background: rgba(255,255,255,.95); border: 1px solid #1a73e8; box-shadow: 0 1px 4px rgba(0,0,0,.3); }
+              background: none; border: 0; box-shadow: none;
+              text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff, 1px 1px 0 #fff, -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff; }   /* 바탕 없이 글씨에 흰 후광 (지형이 덜 가려짐) */
+  .shotMemo:hover { color: #1a73e8; }
   body.stack #toast { left: 50%; max-width: calc(100% - 24px); bottom: auto; top: calc(var(--top) - 64px); }
   body.stack #map { min-height: 160px; }
   body.stack #panel { max-height: 42%; padding: 10px 12px 14px; }
@@ -1243,8 +1245,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-26a';
-const APP_BUILD = '261226_0005';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-26b';
+const APP_BUILD = '261226_0011';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
