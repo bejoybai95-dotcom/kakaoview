@@ -1221,6 +1221,8 @@ window.initApp = async function () {
     if (!FLOAT) lsSet('kvt_seenVer', APP_VER);
   } catch (e) {}
   try { if (!FLOAT && /\bEdg\//.test(navigator.userAgent) && sessionStorage.getItem('kvt_edgeX') !== '1') $('edgeWarn').hidden = false; } catch (e) {}
+  { const qid = new URLSearchParams(BOOT_Q).get('id');   // 구글 표의 🗺 지도 링크: ?lat=..&lng=..&id=P0010 → 그 점 카드 열기
+    if (!FLOAT && qid) { let tries = 0; const t = setInterval(() => { const sh = shots.find(x => x.gid === qid); if (sh) { clearInterval(t); map.setCenter({ lat: +sh.lat, lng: +sh.lng }); if (map.getZoom() < 17) map.setZoom(17); openVidCard(sh); toast(`🗺 구글 표에서 '${sh.memo}'(으)로 왔습니다`); } else if (++tries > 30) clearInterval(t); }, 700); } }
   if (!FLOAT && /^(edit|del|fav)$/.test(new URLSearchParams(BOOT_Q).get('memo') || '')) setTimeout(async () => {   // 앨범의 ✏️ 메모 고치기
     const qq = new URLSearchParams(BOOT_Q), la = +qq.get('lat'), lo = +qq.get('lng');
     // 기록이 늦게 불러와질 수 있으니 최대 20초까지 기다리며 찾기 (좌표가 가장 가까운 사진, 약 3m 안)
@@ -1246,8 +1248,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-26d';
-const APP_BUILD = '261226_0045';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-26e';
+const APP_BUILD = '261226_0122';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
