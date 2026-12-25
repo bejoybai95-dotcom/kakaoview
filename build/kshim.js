@@ -43,6 +43,7 @@ function KSHIM_INSTALL() {
     _fire(n, ...a) { ((this._ev && this._ev[n]) || []).slice().forEach(f => { try { f.apply(this, a); } catch (e) { console.error(e); } }); }
     _has(n) { return !!(this._ev && this._ev[n] && this._ev[n].length); }
   }
+  let shapeClkAt = 0, hoverShape = null;   // hoverShape: 마우스가 올라간 선 (카카오 선은 오른쪽 클릭을 따로 못 받아서 지도 오른쪽 클릭으로 대신)   // 선·도형을 누르면 카카오는 지도 클릭도 같이 보냄 → 그 지도 클릭은 버림 (구글처럼)
   const mouseEv = me => ({ latLng: me && me.latLng ? fromK(me.latLng) : null, domEvent: null, stop() {} });
   // ---------- 점 목록 (MVCArray) ----------
   class MVCArray extends Ev {
@@ -98,7 +99,8 @@ function KSHIM_INSTALL() {
       if ((this._hk || (this._hk = {}))[n]) return; this._hk[n] = 1;
       const mouse = { click: 'click', rightclick: 'rightclick', dblclick: 'dblclick', mousemove: 'mousemove' };
       const plain = { zoom_changed: 'zoom_changed', idle: 'idle', dragstart: 'dragstart', drag: 'drag', dragend: 'dragend', center_changed: 'center_changed', bounds_changed: 'bounds_changed', tilesloaded: 'tilesloaded' };
-      if (mouse[n]) K.event.addListener(this._k, mouse[n], me => this._fire(n, mouseEv(me)));
+      if (n === 'click' || n === 'rightclick') K.event.addListener(this._k, mouse[n], me => { const ev = mouseEv(me), t0 = Date.now(); setTimeout(() => { if (n === 'rightclick' && hoverShape && hoverShape._map && hoverShape._has('rightclick')) { hoverShape._fire('rightclick', ev); return; } if (shapeClkAt >= t0 - 150) return; this._fire(n, ev); }, 0); });
+      else if (mouse[n]) K.event.addListener(this._k, mouse[n], me => this._fire(n, mouseEv(me)));
       else if (plain[n]) K.event.addListener(this._k, plain[n], () => this._fire(n));
     }
     getDiv() { return this._div; }
@@ -158,7 +160,8 @@ function KSHIM_INSTALL() {
     _hook(n) {
       if ((this._hk || (this._hk = {}))[n]) return; this._hk[n] = 1;
       const kn = { click: 'click', mouseover: 'mouseover', mouseout: 'mouseout', mousemove: 'mousemove', mousedown: 'mousedown' }[n];
-      if (kn) K.event.addListener(this._k, kn, me => this._fire(n, mouseEv(me)));
+      if (kn) K.event.addListener(this._k, kn, me => { if (n === 'click') shapeClkAt = Date.now(); this._fire(n, mouseEv(me)); });
+      if (n === 'rightclick') { K.event.addListener(this._k, 'mouseover', () => { hoverShape = this; }); K.event.addListener(this._k, 'mouseout', () => { if (hoverShape === this) hoverShape = null; }); }
     }
     // 편집 점: 꼭짓점(흰 동그라미) + 점 사이 가운데(흐린 작은 동그라미)
     _edit() {
