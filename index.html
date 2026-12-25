@@ -1248,8 +1248,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-26f';
-const APP_BUILD = '261226_0820';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-26g';
+const APP_BUILD = '261226_0828';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
@@ -1401,7 +1401,7 @@ async function initFloat() {
     if (st.route.drawing) fsend({ t: 'rAdd', lat: e.latLng.lat(), lng: e.latLng.lng() });
     else fLineSel(id, e);   // 누르면 고르기만 · 오른쪽 클릭 = 고치기 메뉴
   };
-  const fHilite = () => { const S = new Set(selLines); flay.concat([...segLines.values()], segExtra).forEach(pl => { if (!pl.__cid) return; const on = S.has(pl.__cid); pl.setOptions({ strokeWeight: on ? Math.max(8, pl.__w + 4) : pl.__w, strokeOpacity: on ? 1 : pl.__o, zIndex: on ? 30 : undefined }); }); };
+  const fHilite = () => { const S = new Set(selLines), onL = []; flay.concat([...segLines.values()], segExtra).forEach(pl => { if (!pl.__cid) return; const on = S.has(pl.__cid); if (on) onL.push(pl); pl.setOptions({ strokeWeight: on ? Math.max(8, pl.__w + 4) : pl.__w, strokeOpacity: on ? 1 : pl.__o, zIndex: on ? 30 : undefined }); }); selGlow(onL); };
   const fLineSel = (id, e) => { const de = e && e.domEvent, add = !!(de && (de.shiftKey || de.ctrlKey)); if (!add && selLines.length === 1 && selLines[0] === id && e && e.latLng) { window.fLineMenu(id, e); return; } selLines = add ? (selLines.includes(id) ? selLines.filter(x => x !== id) : selLines.concat(id)) : [id]; fHilite(); if (!add) toast('☑ 선 하나를 골랐습니다 · 오른쪽 클릭 = 고치기 메뉴 · 빈 곳 클릭 = 선택 해제'); };
   window.fLineClear = () => { if (!selLines.length) return false; selLines = []; fHilite(); return true; };
   window.fLineMenu = (id, e) => {
@@ -1460,7 +1460,7 @@ async function initFloat() {
     });
     // ⬚ 본 창에서 고른 선·점을 여기서도 보이게
     selLines = st.sl || []; hiliteLines();
-    { const S = new Set(selLines); flay.forEach(pl => { const on = S.has(pl.__cid); pl.setOptions({ strokeWeight: on ? Math.max(8, pl.__w + 4) : pl.__w, strokeOpacity: on ? 1 : pl.__o, zIndex: on ? 30 : 14 }); }); }
+    { const S = new Set(selLines), onL = []; flay.forEach(pl => { const on = S.has(pl.__cid); if (on) onL.push(pl); pl.setOptions({ strokeWeight: on ? Math.max(8, pl.__w + 4) : pl.__w, strokeOpacity: on ? 1 : pl.__o, zIndex: on ? 30 : 14 }); }); if (onL.length) selGlow(onL); }
     fsel.forEach(mk => mk.setMap(null)); fsel = [];
     const selDot = q => fsel.push(new google.maps.Marker({ map, position: { lat: q[0], lng: q[1] }, clickable: false, zIndex: 950, icon: { path: google.maps.SymbolPath.CIRCLE, scale: 6, fillColor: '#e8590c', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 1.5 } }));
     (st.rsel || []).forEach(v => { const q = st.route.pts[v]; if (q) selDot(q); });
@@ -3845,8 +3845,22 @@ function selectLines(bx, add) {
   else $('routeBox').open = true;
 }
 function hiliteLines() {
-  const S = new Set(selLines);
-  layerLines.concat([...segLines.values()], segExtra).forEach(pl => { if (!pl.__cid) return; const on = S.has(pl.__cid); pl.setOptions({ strokeWeight: on ? Math.max(8, pl.__w + 4) : pl.__w, strokeOpacity: on ? 1 : pl.__o, zIndex: on ? 30 : undefined }); });
+  const S = new Set(selLines), onL = [];
+  layerLines.concat([...segLines.values()], segExtra).forEach(pl => { if (!pl.__cid) return; const on = S.has(pl.__cid); if (on) onL.push(pl); pl.setOptions({ strokeWeight: on ? Math.max(8, pl.__w + 4) : pl.__w, strokeOpacity: on ? 1 : pl.__o, zIndex: on ? 30 : undefined }); });
+  selGlow(onL);
+}
+// 고른 선: 둘레에 노란 형광 띠(아래)를 깔아 한눈에 보이게 · 누르기는 원래 선이 받음
+let selHalo = [];
+function selGlow(list) {
+  selHalo.forEach(h => h.setMap(null)); selHalo = [];
+  (list || []).forEach(pl => {
+    const m = (pl.getMap && pl.getMap()) || pl.map; if (!m) return;
+    let pts = []; try { pts = pl.getPath().getArray().slice(); } catch (e) {} if (pts.length < 2) return;
+    if (pl instanceof google.maps.Polygon) pts.push(pts[0]);
+    const w = Math.max(8, (pl.__w || 3) + 4);
+    selHalo.push(new google.maps.Polyline({ map: m, path: pts, strokeColor: '#ffe600', strokeOpacity: 0.9, strokeWeight: w + 10, zIndex: 28, clickable: false }));
+    selHalo.push(new google.maps.Polyline({ map: m, path: pts, strokeColor: '#ffffff', strokeOpacity: 1, strokeWeight: w + 4, zIndex: 29, clickable: false }));
+  });
 }
 function showLineSel() {
   const on = selLines.length > 0; $('lineSel').classList.toggle('on', on); if (!on) return;
