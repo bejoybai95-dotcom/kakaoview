@@ -286,7 +286,7 @@ function KSHIM_INSTALL() {
     setLabel(l) { this._o.label = l; this._render(); } getLabel() { return this._o.label; }
     setTitle(t) { this._el.title = t || ''; } getTitle() { return this._el.title; }
     setZIndex(z) { this._o.zIndex = z; this._ov.setZIndex(z || 0); } getZIndex() { return this._o.zIndex; }
-    setPosition(p) { this._pos = norm(p); this._ov.setPosition(toK(this._pos)); } getPosition() { return this._pos; }
+    setPosition(p) { this._pos = norm(p); this._ov.setPosition(toK(this._pos)); if (this._pos && this._map && this._o.visible !== false && !this._ov.getMap()) this._ov.setMap(kmapOf(this._map)); } getPosition() { return this._pos; }   // 자리 없이 지도에 먼저 올린 표시(내 위치 화살표)도 자리가 생기면 나타나게
     setMap(m) { this._map = m || null; this._ov.setMap(this._o.visible !== false && this._pos ? kmapOf(m) : null); } getMap() { return this._map; }
     setVisible(v) { this._o.visible = v; this._ov.setMap(v && this._pos ? kmapOf(this._map) : null); } getVisible() { return this._o.visible !== false; }
   }

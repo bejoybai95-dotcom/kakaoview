@@ -801,7 +801,7 @@ function KSHIM_INSTALL() {
     setLabel(l) { this._o.label = l; this._render(); } getLabel() { return this._o.label; }
     setTitle(t) { this._el.title = t || ''; } getTitle() { return this._el.title; }
     setZIndex(z) { this._o.zIndex = z; this._ov.setZIndex(z || 0); } getZIndex() { return this._o.zIndex; }
-    setPosition(p) { this._pos = norm(p); this._ov.setPosition(toK(this._pos)); } getPosition() { return this._pos; }
+    setPosition(p) { this._pos = norm(p); this._ov.setPosition(toK(this._pos)); if (this._pos && this._map && this._o.visible !== false && !this._ov.getMap()) this._ov.setMap(kmapOf(this._map)); } getPosition() { return this._pos; }   // 자리 없이 지도에 먼저 올린 표시(내 위치 화살표)도 자리가 생기면 나타나게
     setMap(m) { this._map = m || null; this._ov.setMap(this._o.visible !== false && this._pos ? kmapOf(m) : null); } getMap() { return this._map; }
     setVisible(v) { this._o.visible = v; this._ov.setMap(v && this._pos ? kmapOf(this._map) : null); } getVisible() { return this._o.visible !== false; }
   }
@@ -1279,8 +1279,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-26l';
-const APP_BUILD = '261226_1003';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-26m';
+const APP_BUILD = '261226_1018';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
