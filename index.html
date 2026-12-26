@@ -179,6 +179,12 @@
   #mapCross::before { left: 12px; top: 0; width: 2px; height: 26px; }
   #mapCross::after { top: 12px; left: 0; height: 2px; width: 26px; }
   .mapBtn.busy { animation: blink 1s infinite; }
+  .mapBtn.gpsOn { background: #e8f0fe; color: #1a73e8; box-shadow: inset 0 0 0 2px #1a73e8, 0 1px 4px rgba(0,0,0,.3); }
+  .mapBtn.gpsFollow { background: #1a73e8; color: #fff; }
+  .mapBtn.gpsRec::after { content: ''; position: absolute; right: 3px; top: 3px; width: 9px; height: 9px; border-radius: 50%; background: #e03131; box-shadow: 0 0 0 2px #fff; animation: blink 1.2s infinite; }
+  .mapBtn { position: relative; }
+  #meChip { position: absolute; left: 50%; bottom: 34px; transform: translateX(-50%); z-index: 6; background: rgba(255,255,255,.95); border-radius: 16px; padding: 4px 10px; font: 12px/1.4 sans-serif; box-shadow: 0 1px 4px rgba(0,0,0,.3); display: none; white-space: nowrap; }
+  #meChip.on { display: block; } #meChip button { border: 0; background: #eef2f7; border-radius: 10px; padding: 2px 8px; margin-left: 6px; cursor: pointer; font: inherit; }
   @keyframes blink { 50% { opacity: .45; } }
   #toast.fs { position: absolute; left: 50% !important; top: auto !important; bottom: 32px !important; max-width: calc(100% - 24px) !important; z-index: 2147483000; }
 
@@ -1240,7 +1246,9 @@ window.initApp = async function () {
   poiOn = lsGet('kvt_poi') !== '0'; $('bPanoPoi').classList.toggle('on', poiOn); $('bPanoPoi').onclick = () => setPoiOn(!poiOn);
   talkOn = lsGet('kvt_talk') === '1'; paintTalk(); $('bPanoTalk').onclick = () => setTalkOn(!talkOn);
   initMapControls();
+  setTimeout(() => { try { meRecResume(); } catch (e) { console.error(e); } }, 800);   // 🔴 하던 다닌 길 기록 이어서
   map.addListener('dragstart', holdFollow); map.addListener('drag', holdFollow);   // 끄는 동안만 잠깐 멈춤 (따라가기 체크는 그대로)
+  map.addListener('dragstart', () => meFollowOff());   // 📍 지도를 손으로 끌면 내 위치 따라가기만 멈춤 (📍 다시 누르면 다시)
   $('oCover').onchange = () => coverage.setMap($('oCover').checked ? map : null);
   $('oFollow').onchange = () => { if ($('oFollow').checked && pano.getPosition()) map.panTo(pano.getPosition()); };
   if (window.__appInitHook) window.__appInitHook();   // 카카오 앱이 덧붙이는 준비
@@ -1279,8 +1287,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-26m';
-const APP_BUILD = '261226_1018';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-26n';
+const APP_BUILD = '261226_1050';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
@@ -2317,7 +2325,7 @@ function onMove() {
   const ll = pano.getPosition(); if (!ll) return;
   const lat = ll.lat(), lng = ll.lng();
   posMarker.setPosition(ll);
-  if ($('oFollow').checked && Date.now() > followHold) map.panTo(ll);
+  if ($('oFollow').checked && Date.now() > followHold && !meFollow) map.panTo(ll);
   fsend({ t: 'pos', lat, lng, h: pano.getPov().heading });
   const jumped = teleport; teleport = false;
   if (jumped) forceSeg = true;   // 순간이동(지도 클릭·검색·끌어 놓기·목록에서 열기): 무조건 새 선
@@ -6224,7 +6232,7 @@ function mkBtn(txt, title, fn) {
 }
 function initMapControls() {
   const box = document.createElement('div'); box.className = 'mapCtl';
-  const bMe = mkBtn('📍', '내 현재 위치로', locateMe);
+  const bMe = mkBtn('📍', '📍 내 위치: 누르면 GPS로 내 위치를 따라갑니다 · 지도를 끌면 따라가기만 멈춤 → 다시 누르면 다시 따라감 · 파란 점을 누르면 메뉴(다닌 길 기록 · 끄기)', locateMe);
   const bSv = mkBtn('🎯', '지도를 로드뷰 위치로', mapToPano);
   const bGo = mkBtn('🚶', '지도 가운데(+)로 로드뷰 이동', panoToMap);
   const bFl = mkBtn('🪟', '지도를 새 창으로 따로 띄우기 (듀얼 모니터)', openFloat);
@@ -6280,44 +6288,153 @@ function panoToMap() {
     .then(({ data }) => { teleport = true; pano.setPano(data.location.pano); $('oFollow').checked = true; toast('🚶 지도 가운데(+)에서 가장 가까운 로드뷰로 이동했습니다'); })
     .catch(() => toast('지도 가운데(+) 1km 안에 로드뷰가 없습니다. 파란 선이 있는 길로 지도를 옮겨 보세요.'));
 }
+// ---------- 📍 실시간 내 위치 (해외여행용): 따라가기 · 보는 방향(나침반/걷는 방향) · 화면 켜 두기 · 다닌 길 기록 ----------
+// 브라우저 위치 기능이라 화면이 켜져 있고 이 앱이 앞에 있을 때만 위치가 들어옵니다 (화면을 끄면 멈춤).
+let meFollow = false, meHead = null, meHeadAt = 0, meCone = null, meLock = null, meOrientOn = false, meRec = null, meRecLine = null, meChipEl = null;
+const ME_REC_KEY = 'kvt_gpsrec';
+function meBtnPaint() {
+  const b = mapCtl && mapCtl.bMe; if (!b) return;
+  const on = meWatch != null;
+  b.classList.toggle('gpsOn', on && !meFollow); b.classList.toggle('gpsFollow', on && meFollow); b.classList.toggle('gpsRec', !!meRec); b.classList.remove('on');
+  meChipPaint();
+}
+function meChipPaint() {
+  if (!meChipEl) { meChipEl = document.createElement('div'); meChipEl.id = 'meChip'; map.getDiv().appendChild(meChipEl); }
+  if (!meRec) { meChipEl.classList.remove('on'); return; }
+  const km = meRecLen() / 1000;
+  meChipEl.innerHTML = `🔴 다닌 길 기록 중 · ${km < 1 ? Math.round(km * 1000) + 'm' : km.toFixed(2) + 'km'} · 점 ${meRec.pts.length}개<button type="button" id="meRecStop">⏹ 끝·저장</button>`;
+  meChipEl.classList.add('on'); $('meRecStop').onclick = () => meRecEnd(true);
+}
 function locateMe() {
   if (!navigator.geolocation) { toast('이 기기·브라우저에서는 현재 위치를 알 수 없습니다'); return; }
   holdFollow();      // 지도가 로드뷰를 따라가지 않게
-  wantCenter = true;
-  if (meLast) { map.panTo(meLast); if (map.getZoom() < 16) map.setZoom(17); }
+  meFollow = true; wantCenter = true;
+  if (meLast) { map.panTo(meLast); if (map.getZoom() < 16) map.setZoom(17); wantCenter = false; toast('📍 내 위치를 따라갑니다 (지도를 끌면 따라가기만 멈춤 · 파란 점 = 메뉴)'); }
+  meOrientStart(); meWake(true);
   if (meWatch == null) {
     mapCtl.bMe.classList.add('busy');
     toast('📍 현재 위치를 찾는 중…');
     meWatch = navigator.geolocation.watchPosition(onPos, err => {
       mapCtl.bMe.classList.remove('busy');
-      navigator.geolocation.clearWatch(meWatch); meWatch = null;
+      if (meLast && err.code !== 1) return;   // 이미 위치를 받은 뒤 잠깐 끊긴 것은 그냥 기다림
+      navigator.geolocation.clearWatch(meWatch); meWatch = null; meFollow = false; meWake(false); meBtnPaint();
       toast(err.code === 1
         ? '위치 권한이 꺼져 있습니다. 주소창 왼쪽 아이콘(사이트 설정) → 위치 → 허용으로 바꾼 뒤 다시 눌러 주세요.'
         : '현재 위치를 찾지 못했습니다. 휴대폰의 위치(GPS)가 켜져 있는지 확인하고 다시 눌러 주세요.');
-    }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+    }, { enableHighAccuracy: true, maximumAge: 3000, timeout: 30000 });
   }
+  meBtnPaint();
+}
+function meStop() {
+  if (meRec) meRecEnd(true);
+  if (meWatch != null) navigator.geolocation.clearWatch(meWatch); meWatch = null; meFollow = false;
+  [meMarker, meCircle, meCone].forEach(o => o && o.setMap(null)); meMarker = meCircle = meCone = null; meLast = null;
+  meOrientStop(); meWake(false); meBtnPaint(); toast('📍 내 위치를 껐습니다');
+}
+function meFollowOff() { if (!meFollow) return; meFollow = false; meBtnPaint(); }
+// 화면 켜 두기 (Wake Lock): 위치를 켜 둔 동안만. 다른 앱에 갔다 오면 다시 잡음
+async function meWake(on) {
+  try {
+    if (!on) { if (meLock) await meLock.release(); meLock = null; return; }
+    if (meLock || !navigator.wakeLock || document.visibilityState !== 'visible') return;
+    meLock = await navigator.wakeLock.request('screen'); meLock.addEventListener('release', () => { meLock = null; });
+  } catch (e) { meLock = null; }
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && meWatch != null) meWake(true); });
+// 보는 방향: 휴대폰 나침반 (아이폰은 처음에 허락 필요) → 없으면 걷는 방향(GPS)
+function meOrientStart() {
+  if (meOrientOn || !window.DeviceOrientationEvent) return;
+  const go = () => { meOrientOn = true; addEventListener('deviceorientationabsolute', meOnOrient, true); addEventListener('deviceorientation', meOnOrient, true); };
+  if (typeof DeviceOrientationEvent.requestPermission === 'function') DeviceOrientationEvent.requestPermission().then(r => { if (r === 'granted') go(); }).catch(() => {});
+  else go();
+}
+function meOrientStop() { if (!meOrientOn) return; meOrientOn = false; removeEventListener('deviceorientationabsolute', meOnOrient, true); removeEventListener('deviceorientation', meOnOrient, true); }
+function meOnOrient(e) {
+  let h = null;
+  if (typeof e.webkitCompassHeading === 'number') h = e.webkitCompassHeading;                       // 아이폰
+  else if ((e.absolute || e.type === 'deviceorientationabsolute') && typeof e.alpha === 'number') h = 360 - e.alpha;   // 안드로이드
+  if (h == null || isNaN(h)) return;
+  const so = (screen.orientation && screen.orientation.angle) || window.orientation || 0; h = (h + so + 360) % 360;
+  meSetHead(h, 'compass');
+}
+let meHeadSrc = '', meConeT = 0;
+function meSetHead(h, src) {
+  if (src === 'gps' && meHeadSrc === 'compass' && Date.now() - meHeadAt < 3000) return;   // 나침반이 살아 있으면 나침반 우선
+  meHead = h; meHeadSrc = src; meHeadAt = Date.now();
+  if (Date.now() - meConeT < 120) return; meConeT = Date.now(); meConeDraw();
+}
+function meConeDraw() {
+  if (!meLast || meHead == null) { if (meCone && meCone.__on) { meCone.setMap(null); meCone.__on = false; } return; }
+  const icon = { path: 'M0,0 L-1.9,-4.1 A4.5,4.5 0 0 1 1.9,-4.1 Z', scale: 10, fillColor: '#1a73e8', fillOpacity: 0.28, strokeColor: '#1a73e8', strokeOpacity: 0.5, strokeWeight: 1, rotation: meHead };
+  if (!meCone) { meCone = new google.maps.Marker({ map, position: meLast, zIndex: 999, clickable: false, icon }); meCone.__on = true; }
+  else { meCone.setPosition(meLast); meCone.setIcon(icon); if (!meCone.__on) { meCone.setMap(map); meCone.__on = true; } }
 }
 function onPos(p) {
   const ll = { lat: p.coords.latitude, lng: p.coords.longitude };
   meLast = ll; meAcc = Math.round(p.coords.accuracy || 0);
-  mapCtl.bMe.classList.remove('busy'); mapCtl.bMe.classList.add('on');
+  mapCtl.bMe.classList.remove('busy');
   if (!meMarker) {
     meMarker = new google.maps.Marker({ map, position: ll, zIndex: 1000, title: '내 현재 위치',
       icon: { path: google.maps.SymbolPath.CIRCLE, scale: 8, fillColor: '#1a73e8', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 3 } });
     meCircle = new google.maps.Circle({ map, center: ll, radius: meAcc, strokeOpacity: 0, fillColor: '#1a73e8', fillOpacity: 0.12, clickable: false, zIndex: 5 });
-    meMarker.addListener('click', () => {
-      if (!infoWin) infoWin = new google.maps.InfoWindow();
-      const box = document.createElement('div'); box.style.cssText = 'font:13px/1.6 sans-serif';
-      box.innerHTML = `<b>📍 내 현재 위치</b><br><small>${meLast.lat.toFixed(6)}, ${meLast.lng.toFixed(6)} · 오차 약 ${meAcc}m</small><br>`;
-      const sv = document.createElement('a'); sv.href = '#'; sv.textContent = '여기서 로드뷰 보기';
-      sv.onclick = ev => { ev.preventDefault(); infoWin.close(); teleport = true; pano.setPosition(meLast); };
-      const add = document.createElement('a'); add.href = '#'; add.textContent = '노선에 이 점 추가'; add.style.marginLeft = '10px';
-      add.onclick = ev => { ev.preventDefault(); infoWin.close(); routeLine.getPath().push(new google.maps.LatLng(meLast.lat, meLast.lng)); $('routeBox').open = true; };
-      box.append(sv, add);
-      infoWin.setContent(box); infoWin.open({ map, anchor: meMarker });
-    });
+    meMarker.addListener('click', meMenu);
   } else { meMarker.setPosition(ll); meCircle.setCenter(ll); meCircle.setRadius(meAcc); }
-  if (wantCenter) { wantCenter = false; map.panTo(ll); if (map.getZoom() < 16) map.setZoom(17); toast(`📍 현재 위치 (오차 약 ${meAcc}m) — 파란 점을 누르면 메뉴`); }
+  const sp = p.coords.speed, hd = p.coords.heading;
+  if (typeof hd === 'number' && !isNaN(hd) && sp != null && sp > 0.7) meSetHead(hd, 'gps');
+  meConeDraw();
+  if (meRec) meRecAdd(ll, meAcc);
+  if (wantCenter) { wantCenter = false; map.panTo(ll); if (map.getZoom() < 16) map.setZoom(17); toast(`📍 내 위치를 따라갑니다 (오차 약 ${meAcc}m) — 파란 점을 누르면 메뉴`); }
+  else if (meFollow) { holdFollow(); map.panTo(ll); }
+  meBtnPaint();
+}
+function meMenu() {
+  if (!infoWin) infoWin = new google.maps.InfoWindow();
+  const box = document.createElement('div'); box.className = 'vmenu'; box.style.cssText = 'font:13px/1.6 sans-serif;min-width:210px';
+  const src = meHead == null ? '방향 모름' : meHeadSrc === 'compass' ? '나침반 방향' : '걷는 방향';
+  box.innerHTML = `<b>📍 내 현재 위치</b><br><small>${meLast.lat.toFixed(6)}, ${meLast.lng.toFixed(6)} · 오차 약 ${meAcc}m · ${src}${meLock ? ' · 화면 켜 둠' : ''}</small>`;
+  const bt = (t, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.style.cssText = 'display:block;width:100%;margin-top:6px;padding:7px 8px;border:1px solid #d0d7e2;border-radius:6px;background:#fff;text-align:left;cursor:pointer;font:inherit'; b.onclick = () => { infoWin.close(); fn(); }; box.appendChild(b); };
+  bt(meFollow ? '⏸ 따라가기 멈추기 (위치는 계속 표시)' : '▶ 다시 따라가기', () => { if (meFollow) meFollowOff(); else locateMe(); });
+  bt(meRec ? `⏹ 다닌 길 기록 끝·저장 (${(meRecLen() / 1000).toFixed(2)}km)` : '🔴 다닌 길 기록 시작', () => (meRec ? meRecEnd(true) : meRecStart()));
+  bt('🚶 여기서 로드뷰 보기', () => { teleport = true; pano.setPosition(meLast); });
+  bt('✖ 내 위치 끄기', meStop);
+  infoWin.setContent(box); infoWin.open({ map, anchor: meMarker });
+}
+// 🔴 다닌 길 기록: 오차 35m 안의 위치만, 4m 넘게 움직였을 때 점 하나. 끝내면 ◉ 레이어에 선으로 저장. 도중 새로고침해도 이어서
+function meRecLen() { let d = 0; const a = meRec ? meRec.pts : []; for (let i = 1; i < a.length; i++) d += dist(a[i - 1][0], a[i - 1][1], a[i][0], a[i][1]); return d; }
+function meRecStart(resume) {
+  if (!resume) meRec = { t: Date.now(), layer: activeLayer, pts: [] };
+  if (meRecLine) meRecLine.setMap(null);
+  meRecLine = new google.maps.Polyline({ map, path: meRec.pts.map(q => ({ lat: q[0], lng: q[1] })), strokeColor: '#e03131', strokeOpacity: 0.9, strokeWeight: 5, zIndex: 26, clickable: false });
+  if (meWatch == null) locateMe();
+  if (!resume) { if (meLast) meRecAdd(meLast, meAcc); toast(`🔴 다닌 길 기록을 시작합니다 → 끝내면 '${(layerOf(meRec.layer) || {}).name || '◉'}' 레이어에 저장 · 화면을 끄면 기록이 멈춥니다`); }
+  meRecSave(); meBtnPaint();
+}
+function meRecAdd(ll, acc) {
+  if (!meRec || acc > 35) return;
+  const a = meRec.pts, L = a[a.length - 1];
+  if (L && dist(L[0], L[1], ll.lat, ll.lng) < Math.max(4, acc * 0.4)) return;
+  a.push([+ll.lat.toFixed(6), +ll.lng.toFixed(6)]);
+  if (meRecLine) meRecLine.getPath().push(new google.maps.LatLng(ll.lat, ll.lng));
+  meRecSave(); meChipPaint();
+}
+let meRecSaveT = 0;
+function meRecSave() { clearTimeout(meRecSaveT); meRecSaveT = setTimeout(() => { try { meRec ? localStorage.setItem(ME_REC_KEY, JSON.stringify(meRec)) : localStorage.removeItem(ME_REC_KEY); } catch (e) {} }, 300); }
+async function meRecEnd(save) {
+  const r = meRec; meRec = null; meRecSave(); if (meRecLine) { meRecLine.setMap(null); meRecLine = null; }
+  meBtnPaint();
+  if (!r) return;
+  if (!save || r.pts.length < 2) { toast(save ? '🔴 다닌 길 기록을 끝냈습니다 (움직인 길이 없어 저장 안 함)' : '🔴 다닌 길 기록을 버렸습니다'); return; }
+  const lid = layerOf(r.layer) ? r.layer : activeLayer, d = new Date(r.t), pad = n => String(n).padStart(2, '0');
+  const name = uniqueName(`📍 다닌 길 ${d.getMonth() + 1}.${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`, lid, null);
+  routes.push({ id: 'r' + Date.now().toString(36) + 'g', name, pts: r.pts, layer: lid, country: countryAt(r.pts[0][0], r.pts[0][1]) || null, updated: Date.now() });
+  await saveRoutes(); try { drawLayerLines(); } catch (e) {}
+  let km = 0; for (let i = 1; i < r.pts.length; i++) km += dist(r.pts[i - 1][0], r.pts[i - 1][1], r.pts[i][0], r.pts[i][1]);
+  toast(`💾 '${name}' (${(km / 1000).toFixed(2)}km)을 '${(layerOf(lid) || {}).name || lid}' 레이어에 저장했습니다 · 💾 레이어 저장으로 파일에도`);
+}
+function meRecResume() {   // 앱을 다시 열었을 때 하던 기록 이어서
+  let r = null; try { r = JSON.parse(localStorage.getItem(ME_REC_KEY) || 'null'); } catch (e) {}
+  if (!r || !Array.isArray(r.pts)) return;
+  meRec = r; meRecStart(true); toast(`🔴 하던 다닌 길 기록(점 ${r.pts.length}개)을 이어서 합니다 · 끝내려면 아래 ⏹`);
 }
 // 지도·로드뷰를 전체화면으로 보면 안내 문구도 그 안에 보이게 옮김
 document.addEventListener('fullscreenchange', () => {
