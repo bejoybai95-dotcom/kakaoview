@@ -1287,8 +1287,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-26n';
-const APP_BUILD = '261226_1050';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-26o';
+const APP_BUILD = '261226_1102';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
@@ -1563,7 +1563,8 @@ async function initFloat() {
   const bR2 = mkBtn('📏', '📏 거리 재기: 지도를 눌러 점을 이으면 거리가 나옵니다 (오른쪽 클릭 = 마지막 점 빼기 · Esc = 끝)', () => setRuler(!rulerOn)); rulerBtns.push(bR2);
   const bN2 = mkBtn('📝', '📝 지도에 설명도 보이기 / 끄기', () => setMapNote(!mapNoteOn())); noteBtns.push(bN2); bN2.classList.toggle('on', mapNoteOn());
   const bLb2 = mkBtn('⬜', '⬜ 이름표 흰 바탕 켜기 / 끄기', () => setLblBox(!lblBoxOn())); boxBtns.push(bLb2); applyLblBox();
-  box2.append(bD, bE, bU, bB, bC, bP, bR2, bN2, bLb2, bX); map.controls[google.maps.ControlPosition.LEFT_BOTTOM].push(box2); initBoxSelect();
+  const bMe2 = mkBtn('📍', '📍 내 위치: 누르면 GPS로 내 위치를 따라갑니다 · 지도를 끌면 따라가기만 멈춤 → 다시 누르면 다시 따라감 · 파란 점을 누르면 메뉴', locateMe); window.__fMeBtn = bMe2;
+  box2.append(bMe2, bD, bE, bU, bB, bC, bP, bR2, bN2, bLb2, bX); map.controls[google.maps.ControlPosition.LEFT_BOTTOM].push(box2); initBoxSelect();
   drawShots(); render();
   map.addListener('click', e => {
     if (rulerOn) { if (e.placeId) e.stop(); rulerAdd(e.latLng); return; }   // 📏 거리 재기 (이 창에서)
@@ -1576,10 +1577,11 @@ async function initFloat() {
   map.addListener('rightclick', () => { if (rulerOn) { rulerUndo(); return; } fsend({ t: 'rclick' }); });
   map.getDiv().addEventListener('contextmenu', e => e.preventDefault());
   map.addListener('dragstart', holdFollow); map.addListener('drag', holdFollow);
+  map.addListener('dragstart', () => meFollowOff());   // 📍 끌면 내 위치 따라가기만 멈춤
   $('fFollow').onchange = () => { if ($('fFollow').checked && posMarker.getPosition()) map.panTo(posMarker.getPosition()); };
   FCH.onmessage = ({ data: m }) => {
     if (!m) return;
-    if (m.t === 'pos') { const ll = { lat: m.lat, lng: m.lng }; posMarker.setPosition(ll); const ic = posMarker.getIcon(); ic.rotation = m.h; posMarker.setIcon(ic); if ($('fFollow').checked && Date.now() > followHold) map.panTo(ll); }
+    if (m.t === 'pos') { const ll = { lat: m.lat, lng: m.lng }; posMarker.setPosition(ll); const ic = posMarker.getIcon(); ic.rotation = m.h; posMarker.setIcon(ic); if ($('fFollow').checked && Date.now() > followHold && !meFollow) map.panTo(ll); }
     else if (m.t === 'poi') { poiOn = m.on; m.list.forEach(o => { if (!poiAll.has(o.id)) { poiAll.set(o.id, o); poiAddMarker(o); } }); }
     else if (m.t === 'poiOn') { poiOn = m.on; poiMk.forEach(mk => mk.setMap(m.on ? map : null)); if (!m.on && poiIw) poiIw.close(); }
     else if (m.t === 'h') { const ic = posMarker.getIcon(); ic.rotation = m.h; posMarker.setIcon(ic); }
@@ -6292,8 +6294,9 @@ function panoToMap() {
 // 브라우저 위치 기능이라 화면이 켜져 있고 이 앱이 앞에 있을 때만 위치가 들어옵니다 (화면을 끄면 멈춤).
 let meFollow = false, meHead = null, meHeadAt = 0, meCone = null, meLock = null, meOrientOn = false, meRec = null, meRecLine = null, meChipEl = null;
 const ME_REC_KEY = 'kvt_gpsrec';
+const meBtnEl = () => (mapCtl && mapCtl.bMe) || window.__fMeBtn || null;   // 본 창 📍 · 따로 띄운 지도 창 📍
 function meBtnPaint() {
-  const b = mapCtl && mapCtl.bMe; if (!b) return;
+  const b = meBtnEl(); if (!b) return;
   const on = meWatch != null;
   b.classList.toggle('gpsOn', on && !meFollow); b.classList.toggle('gpsFollow', on && meFollow); b.classList.toggle('gpsRec', !!meRec); b.classList.remove('on');
   meChipPaint();
@@ -6312,10 +6315,10 @@ function locateMe() {
   if (meLast) { map.panTo(meLast); if (map.getZoom() < 16) map.setZoom(17); wantCenter = false; toast('📍 내 위치를 따라갑니다 (지도를 끌면 따라가기만 멈춤 · 파란 점 = 메뉴)'); }
   meOrientStart(); meWake(true);
   if (meWatch == null) {
-    mapCtl.bMe.classList.add('busy');
+    if (meBtnEl()) meBtnEl().classList.add('busy');
     toast('📍 현재 위치를 찾는 중…');
     meWatch = navigator.geolocation.watchPosition(onPos, err => {
-      mapCtl.bMe.classList.remove('busy');
+      if (meBtnEl()) meBtnEl().classList.remove('busy');
       if (meLast && err.code !== 1) return;   // 이미 위치를 받은 뒤 잠깐 끊긴 것은 그냥 기다림
       navigator.geolocation.clearWatch(meWatch); meWatch = null; meFollow = false; meWake(false); meBtnPaint();
       toast(err.code === 1
@@ -6372,7 +6375,7 @@ function meConeDraw() {
 function onPos(p) {
   const ll = { lat: p.coords.latitude, lng: p.coords.longitude };
   meLast = ll; meAcc = Math.round(p.coords.accuracy || 0);
-  mapCtl.bMe.classList.remove('busy');
+  if (meBtnEl()) meBtnEl().classList.remove('busy');
   if (!meMarker) {
     meMarker = new google.maps.Marker({ map, position: ll, zIndex: 1000, title: '내 현재 위치',
       icon: { path: google.maps.SymbolPath.CIRCLE, scale: 8, fillColor: '#1a73e8', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 3 } });
@@ -6394,8 +6397,9 @@ function meMenu() {
   box.innerHTML = `<b>📍 내 현재 위치</b><br><small>${meLast.lat.toFixed(6)}, ${meLast.lng.toFixed(6)} · 오차 약 ${meAcc}m · ${src}${meLock ? ' · 화면 켜 둠' : ''}</small>`;
   const bt = (t, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.style.cssText = 'display:block;width:100%;margin-top:6px;padding:7px 8px;border:1px solid #d0d7e2;border-radius:6px;background:#fff;text-align:left;cursor:pointer;font:inherit'; b.onclick = () => { infoWin.close(); fn(); }; box.appendChild(b); };
   bt(meFollow ? '⏸ 따라가기 멈추기 (위치는 계속 표시)' : '▶ 다시 따라가기', () => { if (meFollow) meFollowOff(); else locateMe(); });
-  bt(meRec ? `⏹ 다닌 길 기록 끝·저장 (${(meRecLen() / 1000).toFixed(2)}km)` : '🔴 다닌 길 기록 시작', () => (meRec ? meRecEnd(true) : meRecStart()));
-  bt('🚶 여기서 로드뷰 보기', () => { teleport = true; pano.setPosition(meLast); });
+  if (!FLOAT) bt(meRec ? `⏹ 다닌 길 기록 끝·저장 (${(meRecLen() / 1000).toFixed(2)}km)` : '🔴 다닌 길 기록 시작', () => (meRec ? meRecEnd(true) : meRecStart()));
+  bt('🚶 여기서 로드뷰 보기', () => { if (FLOAT) { fsend({ t: 'goNear', lat: meLast.lat, lng: meLast.lng, label: '📍 내 위치' }); return; } teleport = true; pano.setPosition(meLast); });
+  if (FLOAT) { const n = document.createElement('div'); n.style.cssText = 'margin-top:6px;color:#667085;font-size:12px'; n.textContent = '🔴 다닌 길 기록은 본 창의 📍에서 합니다'; box.appendChild(n); }
   bt('✖ 내 위치 끄기', meStop);
   infoWin.setContent(box); infoWin.open({ map, anchor: meMarker });
 }

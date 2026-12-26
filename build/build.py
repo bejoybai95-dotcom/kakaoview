@@ -91,8 +91,8 @@ s = s.replace("const START = { lat:", "const START_G = { lat:", 1) if False else
 # ---------- 4. 카카오에 없는 것 감추기 · 있는 것 더하기 ----------
 # 🏷 구글 장소 로고 카드 (카카오 지도에는 누를 수 있는 가게 로고가 없음)
 R("  box.append(bMe, bSv, bGo, bFl, bI, bC, bP, bR, bNt, bLb);", "  box.append(bMe, bSv, bGo, bFl, bC, bP, bR, bNt, bLb); bI.style.display = 'none';")
-R("  box2.append(bD, bE, bU, bB, bI, bC, bP, bR2, bN2, bLb2, bX); map.controls[google.maps.ControlPosition.LEFT_BOTTOM].push(box2); initBoxSelect();",
-  "  box2.append(bD, bE, bU, bB, bC, bP, bR2, bN2, bLb2, bX); map.controls[google.maps.ControlPosition.LEFT_BOTTOM].push(box2); initBoxSelect();")
+R("  box2.append(bMe2, bD, bE, bU, bB, bI, bC, bP, bR2, bN2, bLb2, bX); map.controls[google.maps.ControlPosition.LEFT_BOTTOM].push(box2); initBoxSelect();",
+  "  box2.append(bMe2, bD, bE, bU, bB, bC, bP, bR2, bN2, bLb2, bX); map.controls[google.maps.ControlPosition.LEFT_BOTTOM].push(box2); initBoxSelect();")
 # 자전거 길(카카오 지도) 보기
 R("""        <label><input type="checkbox" id="oCover"> 스트리트뷰가 있는 길(파란 선) 보기</label>""",
   """        <label><input type="checkbox" id="oCover"> 스트리트뷰가 있는 길(파란 선) 보기</label>
