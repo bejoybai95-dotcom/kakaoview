@@ -1299,8 +1299,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-26r';
-const APP_BUILD = '261226_1730';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-26s';
+const APP_BUILD = '261226_1745';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
@@ -4098,7 +4098,45 @@ async function selAsk(act, to) {
   if (FLOAT) { fsend({ t: 'selAct', act, ids, o }); return; }
   const r = await selAct(act, ids, o); if (r.gpx) selGpxSave(r); else selNote(r.msg);
 }
-async function selGpxSave(r) { selNote(`💾 고른 선 ${r.n}개 저장: ${await saveGpxFile(r.name, r.gpx)}`); }
+async function selGpxSave(r) {
+  const w = await saveGpxFile(r.name, r.gpx), g = r.gaps || [];
+  selNote(`💾 고른 선 ${r.n}개 저장: ${w}${g.length ? ` · 선 사이 빈 곳 ${g.length}군데(가장 긴 곳 ${fmtLen(Math.max(...g))})는 길 안내 앱에서 직선으로 보일 수 있어요` : ''}`);
+}
+// GPX로 낼 순서·방향: 카카오맵 등은 파일 속 코스들을 순서대로 직선으로 이어 안내하므로, 사이를 건너뛰는 거리가 가장 짧게 맞춤
+//   돌려주는 것: [{ c: 코스, rev: 거꾸로인지 }]  (앱 안의 코스는 바뀌지 않음)
+function orderCs(cs) {
+  const n = cs.length; if (n < 2) return cs.map(c => ({ c, rev: false }));
+  const D = (p, q) => dist(+p[0], +p[1], +q[0], +q[1]), end = (o, out) => { const a = o.c.pts; return a[o.c.closed ? 0 : o.rev !== out ? a.length - 1 : 0]; };   // out: 나가는 끝
+  const gap = (a, b) => D(end(a, true), end(b, false));
+  let best = null, bt = Infinity;
+  if (n <= 10) {   // 적으면 모든 순서를 따져 가장 짧은 것 (고른 묶음·마지막 코스별로 가장 짧은 길만 기억)
+    const N = n * 2, it = i => ({ c: cs[i >> 1], rev: !!(i & 1) }), G = []; for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) G.push(i >> 1 === j >> 1 ? 0 : gap(it(i), it(j)));
+    const F = new Float64Array((1 << n) * N).fill(Infinity), P = new Int16Array((1 << n) * N).fill(-1);
+    for (let i = 0; i < N; i++) F[(1 << (i >> 1)) * N + i] = 0;
+    for (let m = 1; m < 1 << n; m++) for (let i = 0; i < N; i++) { const f = F[m * N + i]; if (f < Infinity) for (let j = 0; j < N; j++) if (!(m >> (j >> 1) & 1)) { const q = (m | 1 << (j >> 1)) * N + j; if (f + G[i * N + j] < F[q]) { F[q] = f + G[i * N + j]; P[q] = i; } } }
+    let m = (1 << n) - 1, e = 0; for (let i = 1; i < N; i++) if (F[m * N + i] < F[m * N + e]) e = i;
+    best = []; while (e >= 0) { best.unshift(it(e)); const q = P[m * N + e]; m &= ~(1 << (e >> 1)); e = q; }
+  } else for (let k = 0; k < Math.min(n, 60) * 2; k++) {   // 시작할 코스·방향을 바꿔 가며 가까운 것부터 잇고 가장 짧은 것을 고름
+    const l = [{ c: cs[k >> 1], rev: !!(k & 1) }], rest = cs.filter((c, i) => i !== k >> 1); let t = 0;
+    while (rest.length && t < bt) {
+      let m = null; rest.forEach((c, i) => [false, true].forEach(rev => { const g = gap(l[l.length - 1], { c, rev }); if (!m || g < m.g) m = { g, i, rev }; }));
+      t += m.g; l.push({ c: rest.splice(m.i, 1)[0], rev: m.rev });
+    }
+    if (!rest.length && t < bt) { best = l; bt = t; }
+  }
+  for (let go = n > 10 && n <= 150, r = 0; go && r < 30; r++) {   // 구간을 통째로 뒤집어 더 짧아지면 바꿈
+    go = false;
+    for (let i = 0; i < n; i++) for (let j = i; j < n; j++) {
+      const l = best.slice(0, i).concat(best.slice(i, j + 1).reverse().map(o => ({ c: o.c, rev: !o.rev })), best.slice(j + 1)), A = best[i - 1], B = best[j + 1];
+      const was = (A ? gap(A, best[i]) : 0) + (B ? gap(best[j], B) : 0), now = (A ? gap(A, l[i]) : 0) + (B ? gap(l[j], B) : 0);
+      if (now < was - 0.01) { best = l; go = true; }
+    }
+  }
+  const back = best.reduce((x, o) => x + (o.c.closed ? 0 : (o.rev ? 1 : -1) * pathLen(o.c.pts)), 0);   // 거리가 같으니 그린 방향이 더 많이 남는 쪽으로
+  return back > 0 ? best.reverse().map(o => ({ c: o.c, rev: !o.rev })) : best;
+}
+// 코스 사이 빈 곳(30m 넘게 떨어진 곳) 길이들
+const csGaps = l => l.slice(1).map((o, i) => { const e = (q, out) => q.c.pts[q.c.closed ? 0 : q.rev !== out ? q.c.pts.length - 1 : 0], a = e(l[i], true), b = e(o, false); return dist(+a[0], +a[1], +b[0], +b[1]); }).filter(d => d > 30);
 function joinPts(cs) {   // 가까운 끝끼리 이음
   const d = (p, q) => dist(+p[0], +p[1], +q[0], +q[1]);
   let chain = cs[0].pts.map(p => p.slice()); const rest = cs.slice(1);
@@ -4115,7 +4153,7 @@ async function selAct(act, ids, o) {
   const cs = ids.map(courseById).filter(Boolean), n = cs.length, no = msg => ({ msg });
   if (!n) return no('고른 선이 없습니다');
   if (layerEd) return no('🔧 고치는 중 · ✔ 수정 완료를 누른 뒤 다시 해 주세요');
-  if (act === 'gpx') return { gpx: selGpx(o.name, cs), name: o.name, n };
+  if (act === 'gpx') { const l = orderCs(cs); return { gpx: selGpx(o.name, l), name: o.name, n, gaps: csGaps(l) }; }
   const locked = c => (layerOf(c.layer) || {}).locked, join = act === 'join' || act === 'newJoin', copy = act === 'newCopy' || act === 'newJoin';
   if (join && cs.some(c => c.closed)) return no('닫힌 도형은 이을 수 없습니다 · 열린 선만 골라 주세요');
   if (join && n < 2) return no('이을 선을 2개 넘게 골라 주세요');
@@ -4739,11 +4777,11 @@ function courseTrk(r, rec) {
     : (r.closed ? r.pts.concat([r.pts[0]]) : r.pts).map(p => `    <trkpt lat="${(+p[0]).toFixed(6)}" lon="${(+p[1]).toFixed(6)}"></trkpt>`).join('\n');
   return `  <trk><name>${xe(r.name)}</name><desc>나라: ${xe(r.country || '나라 미정')}</desc><type>${rec ? '기록' : r.closed ? '도형' : '코스'}</type>\n  <trkseg>\n${body}\n  </trkseg>\n  </trk>`;
 }
-function selGpx(name, cs) {   // 고른 선만 한 파일에 (잇지 않고 노선 하나씩)
+function selGpx(name, list) {   // 고른 선만 한 파일에 (잇지 않고 노선 하나씩, orderCs 순서·방향대로)
   return `<?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" creator="${xe(document.title)}" xmlns="http://www.topografix.com/GPX/1/1">
   <metadata><name>${xe(name)}</name><time>${new Date().toISOString()}</time></metadata>
-${cs.map(c => courseTrk(c, c.kind === 'rec' && c.seg != null)).join('\n')}
+${list.map(({ c, rev }) => (rev && !c.closed ? courseTrk({ ...c, pts: c.pts.slice().reverse() }, false) : courseTrk(c, c.kind === 'rec' && c.seg != null))).join('\n')}
 </gpx>`;
 }
 function layerGpx(L) {
