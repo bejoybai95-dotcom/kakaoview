@@ -425,7 +425,7 @@
             </span>
           </div>
           <div id="selBar"><b id="selTxt"></b><button id="sDel">🗑 선택한 점 지우기</button><select id="sCut" title="선택한 구간을 새 조각으로 떼어 내기"><option value="">✂️ 떼어 내기</option></select><button id="sThin" title="모양은 그대로, 촘촘한 점만 솎아 내기">〰 점 줄이기</button><button id="sClr">✖ 선택 풀기</button><small style="color:#667085">선택한 점 하나를 끌면 함께 옮겨집니다</small></div>
-          <div class="keys"><b>✏️ 그리기</b> = 지도를 누를 때마다 끝에 점이 이어짐 · ✏️ 다시 누르면 끝·저장 · <b>✂ 새로 시작</b>(또는 지도 🖱 오른쪽 클릭) = 앞 점과 잇지 않기 · <b>🔧 고치기</b> = ◉ 레이어 선 전부의 점을 끌어 옮기고 ✔ 수정 완료 · 점 사이 흐린 점 끌기 = 점 추가 · <b>점 누르기</b> = 지우기 메뉴 · 점 위에서 PC 오른쪽 클릭 = 바로 지우기 · <b>⬚ 범위 선택</b>(PC는 Shift + 끌기)</div>
+          <div class="keys"><b>✏️ 그리기</b> = 지도를 누를 때마다 끝에 점이 이어짐 · ✏️ 다시 누르면 끝·저장 · <b>✂ 새로 시작</b>(또는 지도 🖱 오른쪽 클릭) = 앞 점과 잇지 않기 · <b>🔧 고치기</b> = ◉ 레이어 선 전부의 점을 끌어 옮기고 ✔ 수정 완료 · 점 사이 흐린 점 끌기 = 점 추가 · <b>점 누르기</b> = 지우기 메뉴 · 점 위에서 PC 오른쪽 클릭 = 바로 지우기 · <b>⬚ 범위 선택</b>(PC는 Shift + 끌기) · <b>선 여러 개 고르기</b> = PC는 Shift + 클릭, 폰은 ⬚ 켜고 톡톡 (다시 누르면 그 선만 해제)</div>
         </div>
         <span style="display:none"><button id="bGpx"></button><button id="bGpxIn"></button><button id="bGpxMerge"></button><button id="bViewClear"></button>
           <input type="file" id="gpxIn" accept=".gpx" hidden><input type="file" id="gpxMergeIn" accept=".gpx" multiple hidden></span>
@@ -1234,6 +1234,7 @@ window.initApp = async function () {
   let hidAt = 0;
   document.addEventListener('visibilitychange', () => { if (document.hidden) hidAt = Date.now(); else if (hidAt && Date.now() - hidAt > 5 * 60 * 1000) refreshPano(false); });
   map.addListener('click', e => {
+    if (tapEaten()) { if (e.placeId) e.stop(); return; }   // ⬚·Shift 누르기는 initBoxSelect 가 이미 처리함
     if (rulerOn) { if (e.placeId) e.stop(); rulerAdd(e.latLng); return; }   // 📏 거리 재기
     if (vidMoving) { if (e.placeId) e.stop(); vidMvSet(e.latLng.lat(), e.latLng.lng()); return; }   // ✥ 영상 점 옮기기
     if (e.placeId) { e.stop(); if (!drawing && !boxMode) { openPlaceCard(e); return; } }   // 🏷 로고: 구글 기본 말풍선 대신 우리 카드 (그리기 중엔 점 찍기)
@@ -1287,8 +1288,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-26o';
-const APP_BUILD = '261226_1102';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-26p';
+const APP_BUILD = '261226_1625';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
@@ -1380,6 +1381,7 @@ function floatMainInit() {   // 본 창: 지도 창의 요청 받기
     else if (m.t === 'geUndo') geUndo();
     else if (m.t === 'leStart') { if (!layerEd) layerEdStart(activeLayer); }
     else if (m.t === 'box') boxMain(m.bx, m.add);
+    else if (m.t === 'lsel') { selLines = m.ids.filter(courseById); hiliteLines(); showLineSel(); }   // ☑ 지도 창에서 고른 선을 본 창도 같이
     else if (m.t === 'leDelSel') leDelSel();
     else if (m.t === 'leClrSel') { if (layerEd) { layerEd.sel.clear(); leShowSel(); updateBanner(); fstate(); } }
     else if (m.t === 'leDone') leFinish(true);
@@ -1438,12 +1440,24 @@ async function initFloat() {
   };
   { let vzT = 0; map.addListener('zoom_changed', () => { clearTimeout(vzT); vzT = setTimeout(drawVids, 250); }); }
   floatCourseClick = (id, e) => {
+    if (tapEaten()) return;
     if (st.route.drawing) fsend({ t: 'rAdd', lat: e.latLng.lat(), lng: e.latLng.lng() });
     else fLineSel(id, e);   // 누르면 고르기만 · 오른쪽 클릭 = 고치기 메뉴
   };
   const fHilite = () => { const S = new Set(selLines), onL = []; flay.concat([...segLines.values()], segExtra).forEach(pl => { if (!pl.__cid) return; const on = S.has(pl.__cid); if (on) onL.push(pl); pl.setOptions({ strokeWeight: on ? Math.max(8, pl.__w + 4) : pl.__w, strokeOpacity: on ? 1 : pl.__o, zIndex: on ? 30 : undefined }); }); selGlow(onL); };
-  const fLineSel = (id, e) => { const de = e && e.domEvent, add = !!(de && (de.shiftKey || de.ctrlKey)); if (!add && selLines.length === 1 && selLines[0] === id && e && e.latLng) { window.fLineMenu(id, e); return; } selLines = add ? (selLines.includes(id) ? selLines.filter(x => x !== id) : selLines.concat(id)) : [id]; fHilite(); if (!add) toast('☑ 선 하나를 골랐습니다 · 오른쪽 클릭 = 고치기 메뉴 · 빈 곳 클릭 = 선택 해제'); };
-  window.fLineClear = () => { if (!selLines.length) return false; selLines = []; fHilite(); return true; };
+  const fSelSend = () => fsend({ t: 'lsel', ids: selLines.slice() });   // 고른 선은 본 창과 늘 같게
+  const fLineSel = (id, e) => {
+    const de = e && e.domEvent, add = !!(de && (de.shiftKey || de.ctrlKey || de.metaKey));
+    if (!add && selLines.length === 1 && selLines[0] === id && e && e.latLng) { window.fLineMenu(id, e); return; }
+    selLines = add ? (selLines.includes(id) ? selLines.filter(x => x !== id) : selLines.concat(id)) : [id];
+    fHilite(); fSelSend();
+    toast(add ? selCountMsg() : '☑ 선 하나를 골랐습니다 · 오른쪽 클릭 = 고치기 메뉴 · 빈 곳 클릭 = 선택 해제');
+  };
+  window.__tapHandler = (x, y, touch) => {   // ⬚ 켜고 톡 누르기 · Shift+클릭 (이 창)
+    if (st.route.drawing || st.le || rulerOn) return;
+    const id = lineAt(x, y, flay.concat([...segLines.values()], segExtra), touch); if (id) fLineSel(id, { domEvent: { shiftKey: true } });
+  };
+  window.fLineClear = () => { if (!selLines.length) return false; selLines = []; fHilite(); fSelSend(); return true; };
   window.fLineMenu = (id, e) => {
     if (st.route.drawing) return;
     if (!selLines.includes(id)) fLineSel(id);
@@ -1547,7 +1561,7 @@ async function initFloat() {
   const bD = mkBtn('✏️', '노선 그리기 켜기/끄기', () => fsend({ t: 'draw', on: !st.route.drawing }));
   const bU = mkBtn('↶', '되돌리기 (GPX 편집 중이면 편집 되돌리기)', () => fsend({ t: st.le ? 'leUndo' : st.ge ? 'geUndo' : 'rUndo' }));
   const bE = mkBtn('🔧', '고치기: ◉ 레이어의 선을 모두 고치기 (점을 끌어 옮기기) · 다시 누르면 수정 완료', () => fsend({ t: st.le ? 'leDone' : 'leStart' }));
-  const bB = mkBtn('⬚', '범위 선택 켜기/끄기: 끌어서 네모 안의 점(🔧 고치는 중) 또는 선 고르기 · PC는 Shift + 끌기', () => setBoxMode(!boxMode)); window.__fbB = bB;
+  const bB = mkBtn('⬚', '범위 선택 켜기/끄기: 선을 누르면 하나씩 더 고르기, 끌면 네모 안의 선(🔧 고치는 중엔 점) 고르기 · PC는 Shift + 클릭/끌기', () => setBoxMode(!boxMode)); window.__fbB = bB;
   window.__boxHandler = (bx, add) => fsend({ t: 'box', bx, add });
   const fban = document.createElement('div'); fban.id = 'drawBanner'; map.controls[google.maps.ControlPosition.TOP_CENTER].push(fban);
   const bX = mkBtn('🗑', '지도에 보이는 노선 지우기', () => {
@@ -1567,6 +1581,7 @@ async function initFloat() {
   box2.append(bMe2, bD, bE, bU, bB, bC, bP, bR2, bN2, bLb2, bX); map.controls[google.maps.ControlPosition.LEFT_BOTTOM].push(box2); initBoxSelect();
   drawShots(); render();
   map.addListener('click', e => {
+    if (tapEaten()) { if (e.placeId) e.stop(); return; }   // ⬚·Shift 누르기는 initBoxSelect 가 이미 처리함
     if (rulerOn) { if (e.placeId) e.stop(); rulerAdd(e.latLng); return; }   // 📏 거리 재기 (이 창에서)
     if (e.placeId) { e.stop(); if (!st.route.drawing) { openPlaceCard(e); return; } }   // 🏷 로고: 이 창에서도 장소 카드
     if (pinMode) { setPinMode(false); vidPointForm(e.latLng.lat(), e.latLng.lng()); return; }   // 🎬 이 창에서 찍어도 본 창에 저장
@@ -3776,7 +3791,7 @@ function setBoxMode(on) {
   boxMode = on; if (mapCtl && mapCtl.bB) mapCtl.bB.classList.toggle('on', on); if (window.__fbB) window.__fbB.classList.toggle('on', on);
   map.setOptions({ draggableCursor: on ? 'crosshair' : (drawing ? 'crosshair' : null), draggable: !on, gestureHandling: on ? 'none' : 'greedy' });   // 켜 있는 동안 끌기 = 네모 (폰 손가락도)
   map.getDiv().style.touchAction = on ? 'none' : '';
-  toast(on ? '⬚ 범위 선택: 지도를 끌어 네모를 그리세요 (🔧 고치는 중엔 점, 아닐 땐 선) · ⬚ 다시 누르면 끔 · PC는 Shift + 끌기도 됨' : '⬚ 범위 선택 끔');
+  toast(on ? '⬚ 범위 선택: 선을 톡톡 누르면 하나씩 더 고르기 · 끌면 네모로 고르기 (🔧 고치는 중엔 네모 안의 점) · ⬚ 다시 누르면 끔 · PC는 Shift + 클릭/끌기도 됨' : '⬚ 범위 선택 끔');
 }
 function makeBox(x0, y0, x1, y1) {
   const a = pxToLL(Math.min(x0, x1), Math.min(y0, y1)), c = pxToLL(Math.max(x0, x1), Math.max(y0, y1)); if (!a || !c) return null;
@@ -3785,15 +3800,47 @@ function makeBox(x0, y0, x1, y1) {
 const inBox = (p, bx) => p[0] <= bx.n && p[0] >= bx.s && (bx.w <= bx.e ? (p[1] >= bx.w && p[1] <= bx.e) : (p[1] >= bx.w || p[1] <= bx.e));
 function boxMain(bx, add) { if (layerEd) lePick(bx, add); else if (editingNow()) selectPoints(bx, add); else selectLines(bx, add); }
 function editingNow() { return !!(routeLine && (curRoute || drawing || routePts().length)); }
+// ☑ 끌지 않고 누르기(⬚ 켬 또는 Shift): 누른 자리의 선 하나를 더하거나 뺌.
+//   지도 클릭은 네모 선택이 가로채고, 카카오 지도 클릭에는 Shift 정보도 없어서 가장 가까운 선을 직접 찾음
+const tapEaten = () => boxMode || Date.now() - boxJust < 500;
+function lineAt(x, y, lines, touch) {
+  const S = 20, o = pxToLL(x, y), a = pxToLL(x + S, y), b = pxToLL(x, y + S); if (!o || !a || !b) return null;
+  const my = la => Math.log(Math.tan(Math.PI / 4 + la * Math.PI / 360)) * 180 / Math.PI, m0 = my(o[0]);
+  const rel = (la, ln) => { let dx = ln - o[1]; if (dx > 180) dx -= 360; else if (dx < -180) dx += 360; return [dx, my(la) - m0]; };
+  const u = rel(a[0], a[1]), v = rel(b[0], b[1]), det = u[0] * v[1] - u[1] * v[0]; if (!det) return null;
+  const toPx = q => { const [dx, dy] = rel(q.lat(), q.lng()); return [(dx * v[1] - dy * v[0]) / det * S, (dy * u[0] - dx * u[1]) / det * S]; };   // 누른 자리 = (0, 0)
+  let best = null, bd = Infinity, area = null, aSize = Infinity;
+  lines.forEach(pl => {
+    if (!pl.__cid || !pl.getMap()) return;
+    const p = pl.getPath().getArray().map(toPx), poly = pl instanceof google.maps.Polygon; if (p.length < 2) return;
+    if (poly) p.push(p[0]);
+    let d2 = Infinity, inside = false, size = 0;
+    for (let i = 1; i < p.length; i++) {
+      const [x0, y0] = p[i - 1], [x1, y1] = p[i], dx = x1 - x0, dy = y1 - y0, L2 = dx * dx + dy * dy;
+      const t = L2 ? Math.max(0, Math.min(1, -(x0 * dx + y0 * dy) / L2)) : 0, ex = x0 + t * dx, ey = y0 + t * dy; d2 = Math.min(d2, ex * ex + ey * ey);
+      if (poly) { size += x0 * y1 - x1 * y0; if ((y0 > 0) !== (y1 > 0) && x0 - y0 * dx / dy > 0) inside = !inside; }
+    }
+    const d = Math.sqrt(d2);
+    if (d <= (touch ? 16 : 8) + (pl.__w || 3) / 2 && d < bd) { bd = d; best = pl.__cid; }
+    if (inside && Math.abs(size) < aSize) { aSize = Math.abs(size); area = pl.__cid; }
+  });
+  return best || area;   // 가까운 선이 없으면 누른 자리를 품은 가장 작은 닫힌 도형
+}
+function tapMain(x, y, touch) {
+  if (drawing || layerEd || rulerOn || vidMoving) return;   // 🔧 고치는 중엔 점만 (네모로)
+  const id = lineAt(x, y, layerLines.concat([...segLines.values()], segExtra), touch); if (id) lineSelect(id, { domEvent: { shiftKey: true } });
+}
+const selCountMsg = () => (selLines.length ? `☑ 선 ${selLines.length}개를 골랐습니다 · 고른 선을 다시 누르면 그 선만 해제` : '☐ 선택을 풀었습니다');
 function initBoxSelect() {
   const el = map.getDiv(); let st = null, rect = null;
   const pos = e => { const r = el.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
   const draw = (x, y) => { Object.assign(rect.style, { left: Math.min(st.x, x) + 'px', top: Math.min(st.y, y) + 'px', width: Math.abs(x - st.x) + 'px', height: Math.abs(y - st.y) + 'px' }); };
   el.addEventListener('pointerdown', e => {
-    if (!(boxMode || e.shiftKey) || e.button > 0) return;
+    if (!(boxMode || e.shiftKey) || e.button > 0) { boxJust = 0; return; }
     if (e.target.closest && e.target.closest('.mapCtl, .gm-style-iw, .gm-style-iw-c, button, a')) return;
     e.preventDefault(); e.stopPropagation();
-    const [x, y] = pos(e); st = { x, y, add: e.shiftKey && !boxMode ? true : e.shiftKey };
+    const [x, y] = pos(e); const multi = !!st; if (rect) rect.remove();   // 두 손가락: 네모도 누르기도 아님
+    st = { x, y, add: e.shiftKey, multi };
     rect = document.createElement('div'); rect.className = 'selRect'; el.appendChild(rect); draw(x, y);
     try { el.setPointerCapture(e.pointerId); } catch (er) {}
     map.setOptions({ draggable: false, gestureHandling: 'none' });
@@ -3803,14 +3850,15 @@ function initBoxSelect() {
     if (!st) return; e.preventDefault(); e.stopPropagation();
     const [x, y] = pos(e), s0 = st; st = null; rect.remove(); rect = null;
     if (!boxMode) map.setOptions({ draggable: true, gestureHandling: 'greedy' }); boxJust = Date.now();
-    if (Math.abs(x - s0.x) < 6 && Math.abs(y - s0.y) < 6) return;
+    if (s0.multi) return;
+    if (Math.abs(x - s0.x) < 6 && Math.abs(y - s0.y) < 6) { if (e.type === 'pointerup') (window.__tapHandler || tapMain)(s0.x, s0.y, e.pointerType === 'touch'); return; }
     const bx = makeBox(s0.x, s0.y, x, y); if (!bx) return;
     (window.__boxHandler || boxMain)(bx, s0.add);
   };
   el.addEventListener('pointerup', end, true); el.addEventListener('pointercancel', end, true);
   el.addEventListener('click', e => { if (Date.now() - boxJust < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
   const cur = on => { if (!boxMode) map.setOptions({ draggableCursor: on ? 'crosshair' : (drawing ? 'crosshair' : null) }); };
-  document.addEventListener('keydown', e => { if (e.key === 'Shift') cur(true); if (e.key === 'Escape' && (selIdx.size || selLines.length)) { clearSel(); clearLineSel(); } });
+  document.addEventListener('keydown', e => { if (e.key === 'Shift') cur(true); if (e.key === 'Escape' && (selIdx.size || selLines.length)) { clearSel(); if (window.fLineClear) window.fLineClear(); else clearLineSel(); } });
   document.addEventListener('keyup', e => { if (e.key === 'Shift') cur(false); });
 }
 // 점 선택
@@ -3905,6 +3953,7 @@ function selGlow(list) {
   });
 }
 function showLineSel() {
+  if (!FLOAT) fstate();   // 지도 창에도 같은 선이 골라져 보이게
   const on = selLines.length > 0; $('lineSel').classList.toggle('on', on); if (!on) return;
   const cs = selLines.map(courseById).filter(Boolean), ls = [...new Set(cs.map(c => c.layer))];
   const len = cs.filter(c => !c.closed).reduce((x, c) => x + pathLen(c.pts), 0);
@@ -5261,6 +5310,7 @@ function drawLayerLines() {
   fstate();
 }
 function courseClick(id, e) {
+  if (tapEaten()) return;   // ⬚·Shift 누르기는 initBoxSelect 가 이미 처리함
   if (drawing) { addDrawPoint(e.latLng); return; }
   if (layerEd) { toast('🔧 고치는 중 · ✔ 수정 완료를 누른 뒤 다른 선을 여세요'); return; }   // 그리기 중엔 그 자리에 점 찍기(🧲면 그 선 위)
   lineSelect(id, e);   // 누르면 고르기만 (고치기는 오른쪽 클릭 메뉴)
@@ -5273,7 +5323,8 @@ function lineSelect(id, e) {
   else selLines = [id];
   hiliteLines(); showLineSel();
   const c = courseById(id), L = c && layerOf(c.layer);
-  if (!add && c) toast(`☑ ${L ? `'${L.name}' 레이어의 ` : ''}선 하나를 골랐습니다${c.pts ? ' · ' + fmtLen(pathLen(c.pts)) : ''} · 오른쪽 클릭(폰: 한 번 더 누르기) = 고치기 메뉴 · 빈 곳 클릭 = 선택 해제`);
+  if (add) toast(selCountMsg());
+  else if (c) toast(`☑ ${L ? `'${L.name}' 레이어의 ` : ''}선 하나를 골랐습니다${c.pts ? ' · ' + fmtLen(pathLen(c.pts)) : ''} · 오른쪽 클릭(폰: 한 번 더 누르기) = 고치기 메뉴 · 빈 곳 클릭 = 선택 해제`);
 }
 let lineMenuWin = null;
 function lineMenu(id, e) {
@@ -6252,7 +6303,7 @@ function initMapControls() {
   const bU = mkBtn('↶', '되돌리기', () => (layerEd ? leUndo() : undoEdit()));
   const bX = mkBtn('🗑', '지도에 보이는 노선 지우기 (저장한 노선·GPX 파일은 그대로)', clearMapRoutes);
   const bN = mkBtn('✂', '새로 시작: 지금 그린 선은 저장하고, 앞 점과 잇지 않은 새 선을 그리기', () => drawNewPiece());
-  const bB = mkBtn('⬚', '범위 선택 켜기/끄기: 끌어서 네모 안의 점(고치는 중) 또는 선 고르기 · PC는 Shift + 끌기', () => setBoxMode(!boxMode));
+  const bB = mkBtn('⬚', '범위 선택 켜기/끄기: 선을 누르면 하나씩 더 고르기, 끌면 네모 안의 선(🔧 고치는 중엔 점) 고르기 · PC는 Shift + 클릭/끌기', () => setBoxMode(!boxMode));
   box2.append(bD, bE, bN, bU, bB, bX);
   mapCtl = { bMe, bSv, bGo, bD, bU, bB, bN, bI, bE };
   const ban = document.createElement('div'); ban.id = 'drawBanner'; map.controls[google.maps.ControlPosition.TOP_CENTER].push(ban); banEl = ban; setIconsOn(lsGet('kvt_icons') !== '0', true); bN.style.display = 'none';
