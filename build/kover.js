@@ -62,10 +62,22 @@ window.__appInitHook = () => {
   });
   window.__kLocHook = () => { try { updHere(); } catch (e) {} };
   if ($('oBike')) {
-    $('oBike').onchange = () => { $('oBike').checked ? map._k.addOverlayMapTypeId(kakao.maps.MapTypeId.BICYCLE) : map._k.removeOverlayMapTypeId(kakao.maps.MapTypeId.BICYCLE); lsSet('kvt_bike', $('oBike').checked ? '1' : '0'); };
-    if (lsGet('kvt_bike') === '1') { $('oBike').checked = true; $('oBike').onchange(); }
+    $('oBike').onchange = () => { kBike($('oBike').checked); lsSet('kvt_bike', $('oBike').checked ? '1' : '0'); };
+    if (lsGet('kvt_bike') === '1') { $('oBike').checked = true; kBike(true); }
   }
+  kBikeWatch();
 };
+// 🚲 자전거 길: 본 창에서 켜고 끄면 따로 띄운 지도 창도 같이 (같은 저장 칸 kvt_bike 를 봄)
+let kBikeOn = false;
+function kBike(on) {
+  on = !!on; if (!map || !map._k || on === kBikeOn) return; kBikeOn = on;
+  try { on ? map._k.addOverlayMapTypeId(kakao.maps.MapTypeId.BICYCLE) : map._k.removeOverlayMapTypeId(kakao.maps.MapTypeId.BICYCLE); } catch (e) {}
+}
+function kBikeWatch() {
+  if (kBikeWatch.done) return; kBikeWatch.done = true;
+  window.addEventListener('storage', e => { if (e.key !== 'kvt_bike') return; const on = e.newValue === '1'; kBike(on); if ($('oBike')) $('oBike').checked = on; });
+}
+window.__floatInitHook = () => { kBike(lsGet('kvt_bike') === '1'); kBikeWatch(); };
 
 // ---------- 검색: 좌표는 바로, 장소·주소는 카카오 장소 검색 → 없으면 주소 검색 ----------
 function showResults(list) {

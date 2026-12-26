@@ -1279,8 +1279,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-26k';
-const APP_BUILD = '261226_0850';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-26l';
+const APP_BUILD = '261226_1003';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
@@ -1405,6 +1405,7 @@ async function initFloat() {
   const last = pts[pts.length - 1];
   map = new google.maps.Map($('map'), { center: last ? { lat: last[0], lng: last[1] } : START, zoom: 17, mapTypeControl: true, streetViewControl: false,
     fullscreenControl: true, clickableIcons: lsGet('kvt_icons') !== '0', gestureHandling: 'greedy' });
+  if (window.__floatInitHook) window.__floatInitHook();   // 카카오 앱이 지도 창에 덧붙이는 준비 (자전거 길 등)
   posMarker = new google.maps.Marker({ map, clickable: false, zIndex: 999,
     icon: { path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW, scale: 6, fillColor: '#f29900', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2, rotation: 0 } });
   drawAllTrails();
@@ -6638,10 +6639,22 @@ window.__appInitHook = () => {
   });
   window.__kLocHook = () => { try { updHere(); } catch (e) {} };
   if ($('oBike')) {
-    $('oBike').onchange = () => { $('oBike').checked ? map._k.addOverlayMapTypeId(kakao.maps.MapTypeId.BICYCLE) : map._k.removeOverlayMapTypeId(kakao.maps.MapTypeId.BICYCLE); lsSet('kvt_bike', $('oBike').checked ? '1' : '0'); };
-    if (lsGet('kvt_bike') === '1') { $('oBike').checked = true; $('oBike').onchange(); }
+    $('oBike').onchange = () => { kBike($('oBike').checked); lsSet('kvt_bike', $('oBike').checked ? '1' : '0'); };
+    if (lsGet('kvt_bike') === '1') { $('oBike').checked = true; kBike(true); }
   }
+  kBikeWatch();
 };
+// 🚲 자전거 길: 본 창에서 켜고 끄면 따로 띄운 지도 창도 같이 (같은 저장 칸 kvt_bike 를 봄)
+let kBikeOn = false;
+function kBike(on) {
+  on = !!on; if (!map || !map._k || on === kBikeOn) return; kBikeOn = on;
+  try { on ? map._k.addOverlayMapTypeId(kakao.maps.MapTypeId.BICYCLE) : map._k.removeOverlayMapTypeId(kakao.maps.MapTypeId.BICYCLE); } catch (e) {}
+}
+function kBikeWatch() {
+  if (kBikeWatch.done) return; kBikeWatch.done = true;
+  window.addEventListener('storage', e => { if (e.key !== 'kvt_bike') return; const on = e.newValue === '1'; kBike(on); if ($('oBike')) $('oBike').checked = on; });
+}
+window.__floatInitHook = () => { kBike(lsGet('kvt_bike') === '1'); kBikeWatch(); };
 
 // ---------- 검색: 좌표는 바로, 장소·주소는 카카오 장소 검색 → 없으면 주소 검색 ----------
 function showResults(list) {
