@@ -276,6 +276,7 @@
   .shotMemo { position: absolute; transform: translateY(-50%); cursor: pointer; color: #1d2433; font: bold 12px/1.4 sans-serif; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 3px 8px; border-radius: 12px;
               background: none; border: 0; box-shadow: none;
               text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff, 1px 1px 0 #fff, -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff; }   /* 바탕 없이 글씨에 흰 후광 (지형이 덜 가려짐) */
+  .shotMemo.mus { max-width: 240px; }   /* 🎵 곡 이름 · 작곡가까지 보이게 */
   .shotMemo:hover { color: #1a73e8; }
   body.lblBox .shotMemo { background: rgba(255,255,255,.95); border: 1px solid #1a73e8; box-shadow: 0 1px 4px rgba(0,0,0,.3); text-shadow: none; }   /* ⬜ 흰 바탕 이름표 */
   body.stack #toast { left: 50%; max-width: calc(100% - 24px); bottom: auto; top: calc(var(--top) - 64px); }
@@ -488,7 +489,7 @@
           </div>
           <div id="gsBox" class="syncLike">
             <b>📊 구글 표로 영상 포인트 관리</b> <small id="gsState" style="color:#667085"></small>
-            <div class="keys">영상 점(이름·설명·좌표·레이어·영상 주소)을 구글 표와 양쪽으로 맞춥니다. 엑셀이 필요하면 📥로 받고, 엑셀에서 고친 것은 📤로 다시 넣습니다.</div>
+            <div class="keys">영상 점·🎵 음악 점(이름·작곡가·설명·좌표·레이어·영상 주소)을 구글 표와 양쪽으로 맞춥니다. 엑셀이 필요하면 📥로 받고, 엑셀에서 고친 것은 📤로 다시 넣습니다.</div>
             <label for="gsUrl">연결 주소 (Apps Script 웹 앱 URL)</label><input id="gsUrl" placeholder="https://script.google.com/macros/s/…/exec" autocomplete="off" spellcheck="false">
             <label for="gsKey">연결 열쇠 (이 기기 브라우저에만 보관)</label><input id="gsKey" type="password" placeholder="표 메뉴 🗺 지도 연동 → 연결 열쇠 보기" autocomplete="off" spellcheck="false">
             <div class="row"><button id="gsConnect">🔗 연결</button><button id="gsNow">📊 지금 맞추기</button><button id="gsOpen">표 열기</button></div>
@@ -1176,6 +1177,12 @@ function yellowPtr() {
     if (sm) C.prototype.setMap = function (m) { if (hov === this && !m) off(); return sm.call(this, m); };
   });
 }
+// 🔵 파란 선 켜기/끄기: 이미 켜진 지도에 setMap 을 또 하면 구글이 선을 한 겹 더 깔고, 끌 때는 한 겹만 치워서 남음 → 바뀔 때만 부르고, 끌 때는 남은 겹도 치움
+function setCover(on) {
+  const m = on ? map : null;
+  if ((coverage.getMap() || null) !== m) coverage.setMap(m);
+  if (!on && !window.kakao && map.overlayMapTypes && map.overlayMapTypes.getLength()) map.overlayMapTypes.clear();   // 이 앱은 overlayMapTypes 를 따로 쓰지 않음
+}
 window.initApp = async function () {
   yellowPtr();
   if (FLOAT) return initFloat();
@@ -1248,10 +1255,10 @@ window.initApp = async function () {
     if (tapEaten()) { if (e.placeId) e.stop(); return; }   // ⬚·Shift 누르기는 initBoxSelect 가 이미 처리함
     if (rulerOn) { if (e.placeId) e.stop(); rulerAdd(e.latLng); return; }   // 📏 거리 재기
     if (vidMoving) { if (e.placeId) e.stop(); vidMvSet(e.latLng.lat(), e.latLng.lng()); return; }   // ✥ 영상 점 옮기기
-    if (e.placeId) { e.stop(); if (!drawing && !boxMode) { openPlaceCard(e); return; } }   // 🏷 로고: 구글 기본 말풍선 대신 우리 카드 (그리기 중엔 점 찍기)
+    if (e.placeId) { e.stop(); if (!drawing && !boxMode && !pinMode) { openPlaceCard(e); return; } }   // 🏷 로고: 구글 기본 말풍선 대신 우리 카드 (그리기 중엔 점 찍기)
     if (drawing) { addDrawPoint(e.latLng); return; }   // 노선 그리기 중: 점 찍기(끼워 넣기·붙이기)
     if (selLines.length && !boxMode && !layerEd) { clearLineSel(); if (lineMenuWin) lineMenuWin.close(); toast('☐ 선택을 풀었습니다'); return; }   // 빈 곳 클릭 = 선택 해제만
-    if (pinMode) { setPinMode(false); vidPointForm(e.latLng.lat(), e.latLng.lng()); return; }   // 🎬 영상 점 찍기
+    if (pinMode) { const mu = pinMode === 'music'; setPinMode(false); vidPointForm(e.latLng.lat(), e.latLng.lng(), mu ? { music: true } : null); return; }   // 🎬 영상 점 찍기
     teleport = true; pano.setPosition(e.latLng);
   });
   initRoutes().then(() => setTimeout(syncInit, 1500));
@@ -1261,7 +1268,7 @@ window.initApp = async function () {
   setTimeout(() => { try { meRecResume(); } catch (e) { console.error(e); } }, 800);   // 🔴 하던 다닌 길 기록 이어서
   map.addListener('dragstart', holdFollow); map.addListener('drag', holdFollow);   // 끄는 동안만 잠깐 멈춤 (따라가기 체크는 그대로)
   map.addListener('dragstart', () => meFollowOff());   // 📍 지도를 손으로 끌면 내 위치 따라가기만 멈춤 (📍 다시 누르면 다시)
-  $('oCover').onchange = () => coverage.setMap($('oCover').checked ? map : null);
+  $('oCover').onchange = () => setCover($('oCover').checked);
   $('oFollow').onchange = () => { if ($('oFollow').checked && pano.getPosition()) map.panTo(pano.getPosition()); };
   if (window.__appInitHook) window.__appInitHook();   // 카카오 앱이 덧붙이는 준비
   try { paintQuota(true); } catch (e) {}
@@ -1299,8 +1306,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-26s';
-const APP_BUILD = '261226_1745';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2026-12-27c';
+const APP_BUILD = '261227_1050';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
@@ -1432,7 +1439,7 @@ async function initFloat() {
     icon: { path: google.maps.SymbolPath.FORWARD_CLOSED_ARROW, scale: 6, fillColor: '#f29900', fillOpacity: 1, strokeColor: '#fff', strokeWeight: 2, rotation: 0 } });
   drawAllTrails();
   coverage = new google.maps.StreetViewCoverageLayer();
-  $('fCover').onchange = () => { const on = $('fCover').checked; coverage.setMap(on ? map : null); lsSet('kvt_fcover', on ? '1' : '0'); if (window.__fbC) __fbC.classList.toggle('on', on); };
+  $('fCover').onchange = () => { const on = $('fCover').checked; setCover(on); lsSet('kvt_fcover', on ? '1' : '0'); if (window.__fbC) __fbC.classList.toggle('on', on); };
   if (lsGet('kvt_fcover') === '1') { $('fCover').checked = true; $('fCover').onchange(); }
   let fm = [], rl = null;
   const drawShots = async () => {
@@ -1592,18 +1599,19 @@ async function initFloat() {
   iconsOn = lsGet('kvt_icons') !== '0'; bI.classList.toggle('on', iconsOn);
   const bC = mkBtn('🔵', '로드뷰가 있는 길(파란 선) 보기 켜기/끄기', () => { $('fCover').checked = !$('fCover').checked; $('fCover').onchange(); });
   window.__fbC = bC; bC.classList.toggle('on', $('fCover').checked);
-  const bP = mkBtn('🎬', '🎬 영상 점 찍기: 누른 뒤 지도에서 원하는 곳을 누르면 이름·설명·유튜브 주소를 넣는 창이 뜹니다 (본 창에 저장)', () => setPinMode(!pinMode)); pinBtns.push(bP);
+  const bP = mkBtn('🎬', '🎬 영상 점 찍기: 누른 뒤 지도에서 원하는 곳을 누르면 이름·설명·유튜브 주소를 넣는 창이 뜹니다 (본 창에 저장)', () => setPinMode(pinMode !== true)); pinBtns.push(bP);
+  const bMu = mkBtn('🎵', '🎵 음악 점 찍기: 누른 뒤 지도에서 원하는 곳을 누르면 곡 이름·작곡가·이야기·유튜브 주소를 넣는 창이 뜹니다 (「음악여행」 레이어에 저장)', () => setPinMode(pinMode === 'music' ? false : 'music')); musBtns.push(bMu);
   const bR2 = mkBtn('📏', '📏 거리 재기: 지도를 눌러 점을 이으면 거리가 나옵니다 (오른쪽 클릭 = 마지막 점 빼기 · Esc = 끝)', () => setRuler(!rulerOn)); rulerBtns.push(bR2);
   const bN2 = mkBtn('📝', '📝 지도에 설명도 보이기 / 끄기', () => setMapNote(!mapNoteOn())); noteBtns.push(bN2); bN2.classList.toggle('on', mapNoteOn());
   const bLb2 = mkBtn('⬜', '⬜ 이름표 흰 바탕 켜기 / 끄기', () => setLblBox(!lblBoxOn())); boxBtns.push(bLb2); applyLblBox();
   const bMe2 = mkBtn('📍', '📍 내 위치: 누르면 GPS로 내 위치를 따라갑니다 · 지도를 끌면 따라가기만 멈춤 → 다시 누르면 다시 따라감 · 파란 점을 누르면 메뉴', locateMe); window.__fMeBtn = bMe2;
-  box2.append(bMe2, bD, bE, bU, bB, bC, bP, bR2, bN2, bLb2, bX); map.controls[google.maps.ControlPosition.LEFT_BOTTOM].push(box2); initBoxSelect();
+  box2.append(bMe2, bD, bE, bU, bB, bC, bP, bMu, bR2, bN2, bLb2, bX); map.controls[google.maps.ControlPosition.LEFT_BOTTOM].push(box2); initBoxSelect();
   drawShots(); render();
   map.addListener('click', e => {
     if (tapEaten()) { if (e.placeId) e.stop(); return; }   // ⬚·Shift 누르기는 initBoxSelect 가 이미 처리함
     if (rulerOn) { if (e.placeId) e.stop(); rulerAdd(e.latLng); return; }   // 📏 거리 재기 (이 창에서)
-    if (e.placeId) { e.stop(); if (!st.route.drawing) { openPlaceCard(e); return; } }   // 🏷 로고: 이 창에서도 장소 카드
-    if (pinMode) { setPinMode(false); vidPointForm(e.latLng.lat(), e.latLng.lng()); return; }   // 🎬 이 창에서 찍어도 본 창에 저장
+    if (e.placeId) { e.stop(); if (!st.route.drawing && !pinMode) { openPlaceCard(e); return; } }   // 🏷 로고: 이 창에서도 장소 카드
+    if (pinMode) { const mu = pinMode === 'music'; setPinMode(false); vidPointForm(e.latLng.lat(), e.latLng.lng(), mu ? { music: true } : null); return; }   // 🎬 이 창에서 찍어도 본 창에 저장
     if (!st.route.drawing && window.fLineClear && window.fLineClear()) { if (fleMenu) fleMenu.close(); toast('☐ 선택을 풀었습니다'); return; }   // 빈 곳 클릭 = 선택 해제만
     fsend(st.route.drawing ? { t: 'rAdd', lat: e.latLng.lat(), lng: e.latLng.lng() } : { t: 'go', lat: e.latLng.lat(), lng: e.latLng.lng() });
   });
@@ -1940,6 +1948,28 @@ function storySvg(n) {   // 파란 세모 (▶ 방향)
   return { url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${W}" viewBox="0 0 ${W} ${W}"><path d="M8 4 L30 17 L8 30 Z" fill="${col}" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/><circle cx="14" cy="17" r="2.6" fill="#fff"/>${badge}</svg>`),
     scaledSize: new google.maps.Size(W, W), anchor: new google.maps.Point(17, 17) };
 }
+// 🎵 음악 점: 「음악여행」 레이어에 든 영상 점. 모양만 음표(장소 점 = 보라 동그라미, 주변 이야기 점 = 파란 세모)이고 나머지는 영상 점과 같음
+// 레이어 id 를 고정해 기기마다 따로 생기지 않고, 이름을 바꿔도 음악 레이어로 남음. 작곡가는 태그(#작곡가:이름)라 구글 표·맞추기에 그대로 실림
+const MUS_ID = 'LMUSIC', MUS_NAME = '음악여행', MUS_COL = '#7b2cbf', COMP_TAG = '작곡가:';
+const isMusicL = L => !!L && (L.id === MUS_ID || L.name.startsWith(MUS_NAME));
+const isMusic = sh => isVid(sh) && isMusicL(layerOf(sh.layer));
+const musicLayer = () => layerOf(MUS_ID) || layers.find(L => L.name === MUS_NAME);
+function ensureMusicLayer() { let L = musicLayer(); if (!L) { L = addLayer(MUS_NAME, MUS_COL); L.id = MUS_ID; } return L; }
+const compsOf = sh => tagsOf(sh).filter(t => t.startsWith(COMP_TAG)).map(t => t.slice(COMP_TAG.length).trim()).filter(Boolean);
+const compStr = sh => compsOf(sh).join(', ');
+function setComps(sh, v) { setTags(sh, tagsOf(sh).filter(t => !t.startsWith(COMP_TAG)).concat(String(v || '').split(/[,，#\n]+/).map(t => t.trim()).filter(Boolean).map(t => COMP_TAG + t))); }
+const compList = () => `<datalist id="compList">${[...new Set(shots.filter(isVid).flatMap(compsOf))].sort((a, b) => a.localeCompare(b, 'ko')).map(c => `<option value="${esc(c)}">`).join('')}</datalist>`;
+const ptKind = sh => isMusic(sh) ? '음악 점' : '영상 점';
+function musSvg(n, story, big) {
+  const W = big ? 40 : story ? 38 : 34, c = W / 2, col = story ? '#1971c2' : MUS_COL;
+  const note = (x, y, k) => `<g transform="translate(${x} ${y}) scale(${k})" fill="#fff"><ellipse cx="-2.6" cy="5" rx="3.5" ry="2.7" transform="rotate(-20 -2.6 5)"/><path d="M-0.6 5V-8h1.8c.4 3 4.6 3.6 4 8.4-.8-2-2.4-2.8-4-3V5z"/></g>`;
+  const badge = n > 1 && !big ? `<circle cx="${W - 6}" cy="6" r="6" fill="#fff" stroke="${col}" stroke-width="1.5"/><text x="${W - 6}" y="9.3" font-size="9" font-family="Arial" font-weight="bold" text-anchor="middle" fill="${col}">${n > 9 ? '9+' : n}</text>` : '';
+  const body = story ? `<path d="M6 3 L35 19 L6 35 Z" fill="${col}" stroke="#fff" stroke-width="2.5" stroke-linejoin="round"/>${note(15, 19.5, 0.95)}`
+    : `<circle cx="${c}" cy="${c}" r="${big ? 17 : 13}" fill="${col}" stroke="#fff" stroke-width="2.5"/>` + (big ? `${note(c - 6, c + 1, 0.9)}<text x="${c + 6}" y="${c + 5}" font-size="13" font-family="Arial" font-weight="bold" text-anchor="middle" fill="#fff">${n}</text>` : note(c, c + 1, 1.05));
+  return { url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${W}" viewBox="0 0 ${W} ${W}">${body}${badge}</svg>`),
+    scaledSize: new google.maps.Size(W, W), anchor: new google.maps.Point(c, c) };
+}
+const vidIcon = sh => { const n = sh.vlinks.length; return isMusic(sh) ? musSvg(n, isStory(sh), false) : isStory(sh) ? storySvg(n) : vidSvg(n, n && sh.vlinks.every(l => l.kind !== 'yt'), false); };
 function vidSvg(n, blogOnly, big) {
   const r = big ? 17 : 13, W = big ? 40 : 34, c = W / 2, col = blogOnly ? '#2b8a3e' : '#e53935';
   const body = big ? `<text x="${c}" y="${c + 5}" font-size="13" font-family="Arial" font-weight="bold" text-anchor="middle" fill="#fff">▶${n}</text>`
@@ -1956,21 +1986,20 @@ function drawVids() {
   try { fillTagSel(); } catch (e) {}
   if (z >= 13) {
     vs.slice(0, 600).forEach(sh => {
-      const blogOnly = sh.vlinks.length && sh.vlinks.every(l => l.kind !== 'yt');
-      const st = isStory(sh), rad = st ? storyRad(sh) : 0;
+      const st = isStory(sh), rad = st ? storyRad(sh) : 0, mus = isMusic(sh), nm = mus && compStr(sh) ? `${sh.memo} · ${compStr(sh)}` : sh.memo;
       const mv = sh === vidMoving;
-      const m = new google.maps.Marker({ map, position: { lat: sh.lat, lng: sh.lng }, draggable: mv, icon: st ? storySvg(sh.vlinks.length) : vidSvg(sh.vlinks.length, blogOnly, false), zIndex: mv ? 2000 : st ? 915 : 920, title: `${st ? '🔷 주변 이야기 · ' : ''}${sh.memo} · 링크 ${sh.vlinks.length}개${rad ? ' · 범위 ' + fmtDist(rad) : ''}` });
+      const m = new google.maps.Marker({ map, position: { lat: sh.lat, lng: sh.lng }, draggable: mv, icon: vidIcon(sh), zIndex: mv ? 2000 : st ? 915 : 920, title: `${mus ? '🎵 ' : ''}${st ? (mus ? '주변 이야기 · ' : '🔷 주변 이야기 · ') : ''}${nm} · 링크 ${sh.vlinks.length}개${rad ? ' · 범위 ' + fmtDist(rad) : ''}` });
       if (rad) vidMk.push(new google.maps.Circle({ map, center: { lat: sh.lat, lng: sh.lng }, radius: rad, strokeColor: '#1971c2', strokeOpacity: 0.55, strokeWeight: 1.5, fillColor: '#1971c2', fillOpacity: 0.07, clickable: false, zIndex: 5 }));
       if (mv) { m.addListener('dragend', e => vidMvSet(e.latLng.lat(), e.latLng.lng())); vidMk.push(new google.maps.Circle({ map, center: { lat: sh.lat, lng: sh.lng }, radius: 6, strokeColor: '#1a73e8', strokeOpacity: 1, strokeWeight: 3, fillOpacity: 0, clickable: false, zIndex: 1999 })); }
       m.addListener('click', () => { if (vidMoving) return; openVidCard(sh); }); vidMk.push(m);
-      if (z >= 15 && sh.memo) vidMk.push(memoLabel(sh.lat, sh.lng, sh.memo, () => openVidCard(sh), sh.note));
+      if (z >= 15 && sh.memo) vidMk.push(memoLabel(sh.lat, sh.lng, nm, () => openVidCard(sh), sh.note, mus ? 'mus' : ''));
     });
   } else {   // 묶기: 화면 약 70px 칸마다 하나
     const cell = 360 / Math.pow(2, z) * 70 / 256, g = new Map();
     vs.forEach(sh => { const k = Math.floor(sh.lat / cell) + ':' + Math.floor(sh.lng / cell); let a = g.get(k); if (!a) g.set(k, a = []); a.push(sh); });
     g.forEach(a => {
       const lat = a.reduce((s, x) => s + x.lat, 0) / a.length, lng = a.reduce((s, x) => s + x.lng, 0) / a.length;
-      const m = new google.maps.Marker({ map, position: { lat, lng }, icon: a.length > 1 ? vidSvg(a.length, false, true) : (isStory(a[0]) ? storySvg(a[0].vlinks.length) : vidSvg(a[0].vlinks.length, false, false)), zIndex: 920, title: a.length > 1 ? `영상 점 ${a.length}곳 · 누르면 확대` : a[0].memo });
+      const m = new google.maps.Marker({ map, position: { lat, lng }, icon: a.length > 1 ? (a.every(isMusic) ? musSvg(a.length, false, true) : vidSvg(a.length, false, true)) : vidIcon(a[0]), zIndex: 920, title: a.length > 1 ? `${a.every(isMusic) ? '음악 점' : '영상 점'} ${a.length}곳 · 누르면 확대` : a[0].memo });
       m.addListener('click', () => {
         if (a.length === 1) { openVidCard(a[0]); return; }
         const b = new google.maps.LatLngBounds(); a.forEach(x => b.extend({ lat: x.lat, lng: x.lng })); holdFollow(); map.fitBounds(b, 60);
@@ -1996,16 +2025,21 @@ async function vidSave(sh) { if (sh && !gsApplying) sh.mt = Date.now(); if (FLOA
 function openVidCard(sh, keepPlayer) {
   vidNow = sh; const c = $('vidCard');
   if (!keepPlayer) { vidShowAll = false; c.querySelector('.vcPlayer').innerHTML = ''; c.querySelector('.vcPlayer').style.display = 'none'; }
-  const stc = isStory(sh); c.querySelector('.vcName').textContent = (stc ? '◆ ' : '▶ ') + (sh.memo || '영상 점'); c.querySelector('.vcName').style.color = stc ? '#1971c2' : '';
+  const stc = isStory(sh), mus = isMusic(sh), kc = stc ? '#1971c2' : mus ? MUS_COL : '#e53935', kIco = mus ? '🎵' : stc ? '◆' : '🎬'; c.querySelector('.vcName').textContent = (mus ? '♪ ' : stc ? '◆ ' : '▶ ') + (sh.memo || ptKind(sh)); c.querySelector('.vcName').style.color = stc || mus ? kc : '';
   const L = shotLayer(sh); c.querySelector('.vcLay').textContent = L ? L.name : '';
   const dsc = c.querySelector('.vcDesc'); if (dsc) { dsc.textContent = sh.note || ''; dsc.style.display = sh.note ? '' : 'none'; }
   const tg = c.querySelector('.vcTags'); if (tg) { tg.innerHTML = '';
-    const kb = document.createElement('button'); kb.textContent = stc ? '◆ 주변 이야기 점 ⇄' : '🎬 장소 점 ⇄';
-    kb.title = stc ? '눌러서 🎬 장소 점(그 자리 소개)으로 바꾸기' : '눌러서 ◆ 주변 이야기 점(이 근처 문화·에피소드)으로 바꾸기';
-    kb.style.cssText = `font-size:12px;padding:1px 8px;border-radius:12px;cursor:pointer;border:1px solid ${stc ? '#1971c2' : '#e53935'};background:${stc ? '#e7f1fb' : '#fdecec'};color:${stc ? '#1971c2' : '#c62828'}`;
-    kb.onclick = async () => { const on = !isStory(sh); if (!confirm(on ? `'${sh.memo}'을(를) ◆ 주변 이야기 점으로 바꿀까요?\n(지도에서 파란 세모로 보입니다 · 범위 원은 ✏️ 정보 고치기에서)` : `'${sh.memo}'을(를) 🎬 장소 점으로 바꿀까요?\n(범위 원은 없어집니다)`)) return; setStory(sh, on, on ? storyRad(sh) : 0); await vidSave(sh); openVidCard(sh, true); toast(on ? '◆ 주변 이야기 점으로 바꿨습니다' : '🎬 장소 점으로 바꿨습니다'); };
+    const kb = document.createElement('button'); kb.textContent = stc ? `${kIco} 주변 이야기 점 ⇄` : `${kIco} 장소 점 ⇄`;
+    kb.title = stc ? '눌러서 장소 점(그 자리 소개)으로 바꾸기' : '눌러서 주변 이야기 점(이 근처 문화·에피소드)으로 바꾸기';
+    kb.style.cssText = `font-size:12px;padding:1px 8px;border-radius:12px;cursor:pointer;border:1px solid ${kc};background:${stc ? '#e7f1fb' : mus ? '#f3e8fb' : '#fdecec'};color:${stc || mus ? kc : '#c62828'}`;
+    kb.onclick = async () => { const on = !isStory(sh); if (!confirm(on ? `'${sh.memo}'을(를) ${mus ? '🎵' : '◆'} 주변 이야기 점으로 바꿀까요?\n(지도에서 파란 세모로 보입니다 · 범위 원은 ✏️ 정보 고치기에서)` : `'${sh.memo}'을(를) ${mus ? '🎵' : '🎬'} 장소 점으로 바꿀까요?\n(범위 원은 없어집니다)`)) return; setStory(sh, on, on ? storyRad(sh) : 0); await vidSave(sh); openVidCard(sh, true); toast(on ? `${mus ? '🎵' : '◆'} 주변 이야기 점으로 바꿨습니다` : `${mus ? '🎵' : '🎬'} 장소 점으로 바꿨습니다`); };
     tg.appendChild(kb);
-    const ts = tagsOf(sh).filter(t => t !== STORY_TAG); if (sh.city) { const s0 = document.createElement('span'); s0.textContent = '📍 ' + sh.city; s0.style.cssText = 'font-size:12px;color:#555;padding:1px 6px'; tg.appendChild(s0); } ts.forEach(t => { const b = document.createElement('button'); b.textContent = '#' + t; b.title = '이 태그가 붙은 점만 지도에 보기'; b.style.cssText = `font-size:12px;padding:1px 8px;border-radius:12px;border:1px solid ${tagF() === t ? '#1a73e8' : '#c9d0db'};background:${tagF() === t ? '#e8f0fe' : '#fff'};cursor:pointer`; b.onclick = () => { setTagFilter(tagF() === t ? '' : t); openVidCard(sh, true); }; tg.appendChild(b); }); tg.style.display = 'flex'; }
+    if (mus) {   // 🎼 작곡가: 누르면 그 작곡가의 점만 · 아직 없으면 적기
+      const cs = compsOf(sh), chip = (txt, tip, on, fn) => { const b = document.createElement('button'); b.className = 'vcComp'; b.textContent = txt; b.title = tip; b.style.cssText = `font-size:12px;padding:1px 8px;border-radius:12px;cursor:pointer;border:1px ${cs.length ? 'solid' : 'dashed'} ${MUS_COL};background:${on ? '#e5d0f5' : '#fff'};color:${MUS_COL};font-weight:bold`; b.onclick = fn; tg.appendChild(b); };
+      cs.forEach(n => { const t = COMP_TAG + n; chip('🎼 ' + n, '이 작곡가의 점만 지도에 보기 (다시 누르면 모두 · 고치기는 ✏️)', tagF() === t, () => { setTagFilter(tagF() === t ? '' : t); openVidCard(sh, true); }); });
+      if (!cs.length) chip('🎼 작곡가 적기', '이 곡의 작곡가 이름 넣기', false, async () => { const v = prompt('작곡가 이름 (여러 명이면 쉼표로)', ''); if (!v || !v.trim()) return; setComps(sh, v); await vidSave(sh); openVidCard(sh, true); });
+    }
+    const ts = tagsOf(sh).filter(t => t !== STORY_TAG && !(mus && t.startsWith(COMP_TAG))); if (sh.city) { const s0 = document.createElement('span'); s0.textContent = '📍 ' + sh.city; s0.style.cssText = 'font-size:12px;color:#555;padding:1px 6px'; tg.appendChild(s0); } ts.forEach(t => { const b = document.createElement('button'); b.textContent = '#' + t; b.title = '이 태그가 붙은 점만 지도에 보기'; b.style.cssText = `font-size:12px;padding:1px 8px;border-radius:12px;border:1px solid ${tagF() === t ? '#1a73e8' : '#c9d0db'};background:${tagF() === t ? '#e8f0fe' : '#fff'};cursor:pointer`; b.onclick = () => { setTagFilter(tagF() === t ? '' : t); openVidCard(sh, true); }; tg.appendChild(b); }); tg.style.display = 'flex'; }
   const box = c.querySelector('.vcList'); box.innerHTML = '';
   const all = vidSorted(sh), list = vidShowAll ? all : all.slice(0, 5);
   if (!all.length) box.innerHTML = '<div class="vcEmpty">아직 링크가 없습니다 · 아래에 유튜브나 블로그 주소를 붙여 넣으세요</div>';
@@ -2025,9 +2059,10 @@ function openVidCard(sh, keepPlayer) {
   });
   if (!vidShowAll && all.length > 5) { const mo = document.createElement('button'); mo.className = 'vMore'; mo.textContent = `더 보기 (${all.length - 5}개 더)`; mo.onclick = () => { vidShowAll = true; openVidCard(sh, true); }; box.appendChild(mo); }
   const q = encodeURIComponent((sh.memo || '') + ' ' + (cityFrom(sh.addr) || ''));
-  c.querySelector('.vsYt').href = `https://www.youtube.com/results?search_query=${encodeURIComponent(sh.memo || '')}`;
-  c.querySelector('.vsNv').href = `https://search.naver.com/search.naver?where=blog&query=${encodeURIComponent(sh.memo || '')}`;
-  c.querySelector('.vsGg').href = `https://www.google.com/search?q=${q}`;
+  const sq = mus ? encodeURIComponent([compStr(sh), sh.memo, compStr(sh) ? '' : '음악'].filter(Boolean).join(' ')) : encodeURIComponent(sh.memo || '');
+  c.querySelector('.vsYt').href = `https://www.youtube.com/results?search_query=${sq}`;
+  c.querySelector('.vsNv').href = `https://search.naver.com/search.naver?where=blog&query=${sq}`;
+  c.querySelector('.vsGg').href = `https://www.google.com/search?q=${mus ? sq : q}`;
   c.style.display = 'flex';
 }
 function vidPlay(l) {
@@ -2055,17 +2090,18 @@ async function vidAddFromInput() {   // 주소 하나 또는 여러 개(띄어�
 // ---------- 🎬 영상 점 직접 찍기: 지도의 🎬 단추 → 지도 클릭 → 이름·설명·유튜브 주소·레이어 ----------
 // ✏️ 지도 위 점(🎬 영상 점 · 📷 캡처)의 정보를 한 창에서 고치기
 function pointEditForm(sh) {
-  const vid = isVid(sh), L0 = shotLayer(sh);
-  const lopts = (vid ? layers.filter(L => /^🎬/.test(L.name)) : layers).map(L => `<option value="${esc(L.id)}"${L0 && L.id === L0.id ? ' selected' : ''}>${esc(L.name)}</option>`).join('');
+  const vid = isVid(sh), mus = isMusic(sh), L0 = shotLayer(sh);
+  const lopts = (vid ? layers.filter(L => /^🎬/.test(L.name) || isMusicL(L)) : layers).map(L => `<option value="${esc(L.id)}"${L0 && L.id === L0.id ? ' selected' : ''}>${esc(L.name)}</option>`).join('');
   const I = 'width:100%;box-sizing:border-box;padding:7px 8px;border:1px solid #c9d0db;border-radius:8px;font:inherit;margin:3px 0 9px';
   const bg = document.createElement('div');
   bg.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.35);display:flex;align-items:flex-start;justify-content:center;padding-top:7vh';
   bg.innerHTML = `<div style="background:#fff;color:#222;border-radius:12px;padding:16px 18px;width:min(480px,94vw);max-height:86vh;overflow:auto;box-shadow:0 8px 30px rgba(0,0,0,.35);font:14px/1.5 'Malgun Gothic',sans-serif">
-    <b style="color:${vid ? '#c62828' : '#1a73e8'}">✏️ ${vid ? '🎬 영상 점' : '📷 캡처'} 정보 고치기</b> <small style="color:#888">${esc(sh.addr || '')} · ${(+sh.lat).toFixed(5)}, ${(+sh.lng).toFixed(5)}${sh.gid ? ' · ' + esc(sh.gid) : ''}</small>
-    <div style="margin-top:10px">${vid ? '이름' : '메모(이름)'}</div><input data-k="name" maxlength="60" style="${I}" value="${esc(sh.memo || '')}">
+    <b style="color:${mus ? MUS_COL : vid ? '#c62828' : '#1a73e8'}">✏️ ${mus ? '🎵 음악 점' : vid ? '🎬 영상 점' : '📷 캡처'} 정보 고치기</b> <small style="color:#888">${esc(sh.addr || '')} · ${(+sh.lat).toFixed(5)}, ${(+sh.lng).toFixed(5)}${sh.gid ? ' · ' + esc(sh.gid) : ''}</small>
+    <div style="margin-top:10px">${mus ? '곡·장소 이름' : vid ? '이름' : '메모(이름)'}</div><input data-k="name" maxlength="60" style="${I}" value="${esc(sh.memo || '')}">${mus ? `
+    <div>🎼 작곡가 <small style="color:#888">(여러 명이면 쉼표로)</small></div><input data-k="comp" list="compList" style="${I}" value="${esc(compStr(sh))}">${compList()}` : ''}
     <div>설명 <small style="color:#888">(🔊 소리 설명에도 쓰임)</small> <button type="button" data-sg style="font-size:12px;padding:2px 8px;background:#fff7e0;border:1px solid #f0c36d;border-radius:8px">💡 추천</button></div><textarea data-k="note" rows="4" style="${I};resize:vertical">${esc(sh.note || '')}</textarea>
     ${vid ? `<div>종류 <label style="margin-left:8px"><input type="checkbox" data-k="story"${isStory(sh) ? ' checked' : ''}> <b style="color:#1971c2">◆ 주변 이야기 점</b></label> <small style="color:#888">(이 근처의 문화·에피소드)</small> 범위 <select data-k="rad" style="padding:3px 6px;border:1px solid #c9d0db;border-radius:8px;font:inherit">${[0, 200, 500, 1000, 3000, 10000].map(r => `<option value="${r}"${storyRad(sh) === r ? ' selected' : ''}>${r ? fmtDist(r) : '원 없이'}</option>`).join('')}</select></div>` : ''}
-    <div>태그 <small style="color:#888">(쉼표로 여러 개)</small></div><input data-k="tags" style="${I}" value="${esc(tagsOf(sh).filter(t => t !== STORY_TAG && !/^범위\s*\d/.test(t)).join(', '))}">
+    <div>태그 <small style="color:#888">(쉼표로 여러 개)</small></div><input data-k="tags" style="${I}" value="${esc(tagsOf(sh).filter(t => t !== STORY_TAG && !/^범위\s*\d/.test(t) && !(mus && t.startsWith(COMP_TAG))).join(', '))}">
     <div>도시</div><input data-k="city" style="${I}" value="${esc(sh.city || '')}">
     <div>레이어${vid ? '' : ' <small style="color:#888">(캡처는 사진 폴더와 묶여 있어 여기서는 못 옮깁니다)</small>'}</div><select data-k="layer" style="${I}"${vid ? '' : ' disabled'}>${lopts}</select>
     ${vid ? `<div style="font-size:12px;color:#667085;margin:-4px 0 6px">영상 주소(링크)는 카드 아래 칸에서 넣고, 🗑·⭐·⏱로 고칩니다 · 지금 ${sh.vlinks.length}개</div>` : ''}
@@ -2077,10 +2113,10 @@ function pointEditForm(sh) {
   bg.querySelector('[data-no]').onclick = () => bg.remove();
   bg.onclick = e => { if (e.target === bg) bg.remove(); };
   async function save() {
-    const name = cleanName(q('name').value), note = q('note').value.trim(), tags = q('tags').value.split(/[,，#\n]+/), city = q('city').value.trim(), lid = q('layer').value;
+    const name = cleanName(q('name').value), note = q('note').value.trim(), tags = q('tags').value.split(/[,，#\n]+/), city = q('city').value.trim(), lid = q('layer').value, comp = mus ? q('comp').value : '';
     bg.remove();
     if (note) sh.note = note; else delete sh.note;
-    setTags(sh, tags);
+    setTags(sh, tags); if (mus) setComps(sh, comp);
     if (vid) setStory(sh, q('story').checked, +q('rad').value || 0);
     if (city) sh.city = city; else delete sh.city;
     if (vid) {
@@ -2144,39 +2180,42 @@ function rulerAdd(ll) { rulerPts.push(ll); rulerDraw(); }
 function rulerUndo() { if (!rulerPts.length) return; rulerPts.pop(); rulerDraw(); }
 addEventListener('keydown', e => { if (rulerOn && e.key === 'Escape' && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || '')) setRuler(false); });
 addEventListener('resize', () => { if (rulerOn && rulerChip) rulerPaint(); });
-let pinMode = false; const pinBtns = [];
+let pinMode = false; const pinBtns = [], musBtns = [];   // pinMode: false · true(🎬 영상 점) · 'music'(🎵 음악 점)
 function setPinMode(on) {
   if (on && rulerOn) setRuler(false);
-  pinMode = on; pinBtns.forEach(b => b.classList.toggle('on', on));
+  pinMode = on; pinBtns.forEach(b => b.classList.toggle('on', on === true)); musBtns.forEach(b => b.classList.toggle('on', on === 'music'));
   try { map.setOptions({ draggableCursor: on ? 'crosshair' : null }); } catch (e) {}
-  if (on) { if (typeof drawing !== 'undefined' && drawing && typeof finishDraw === 'function') finishDraw(); toast('🎬 지도에서 영상 점을 둘 곳을 누르세요 (다시 🎬 = 취소)'); }
+  if (on) { if (typeof drawing !== 'undefined' && drawing && typeof finishDraw === 'function') finishDraw(); toast(on === 'music' ? '🎵 지도에서 음악 점을 둘 곳을 누르세요 (다시 🎵 = 취소)' : '🎬 지도에서 영상 점을 둘 곳을 누르세요 (다시 🎬 = 취소)'); }
 }
 function vidPointForm(lat, lng, pre) {
   pre = pre || {};
+  const mus = !!pre.music, MC = mus ? MUS_COL : '#c62828', KN = mus ? '🎵 음악 점' : '🎬 영상 점'; if (mus) pre._cty = null;   // 음악 점은 나라 레이어가 아니라 늘 「음악여행」에
   if (pre._cty === undefined) { ctyLayerFor(+lat, +lng).then(r => vidPointForm(lat, lng, Object.assign({}, pre, { _cty: r }))).catch(() => vidPointForm(lat, lng, Object.assign({}, pre, { _cty: null }))); return; }
   const cty = pre._cty, ctyName = cty ? '🎬 ' + cty.name : '', ctyL = ctyName ? layers.find(L => L.name === ctyName) : null;
-  const vl = layers.filter(L => /^🎬/.test(L.name));
+  const vl = layers.filter(L => mus ? isMusicL(L) : /^🎬/.test(L.name));
   let def = pre.layer ? layerOf(pre.layer) : null;
   if (!def && pre.layer !== '') def = ctyL || (cty ? null : ((FLOAT ? null : (layerOf(activeLayer) && /^🎬/.test(layerOf(activeLayer).name) ? layerOf(activeLayer) : null)) || vl[0]));
+  if (mus && !vl.includes(def)) def = musicLayer() || vl[0] || null;
   const newSel = !def;
   if (newSel && !pre.newLayer && cty) pre.newLayer = cty.name;
-  const opts = vl.map(L => `<option value="${esc(L.id)}"${def && L.id === def.id ? ' selected' : ''}>${esc(L.name)}</option>`).join('') + `<option value=""${newSel ? ' selected' : ''}>➕ 새 🎬 레이어 만들기…</option>`;
+  const opts = vl.map(L => `<option value="${esc(L.id)}"${def && L.id === def.id ? ' selected' : ''}>${esc(L.name)}</option>`).join('') + (mus ? (vl.length ? '' : `<option value="">${MUS_NAME}</option>`) : `<option value=""${newSel ? ' selected' : ''}>➕ 새 🎬 레이어 만들기…</option>`);
   const near = countryAt(lat, lng) || '';
   const bg = document.createElement('div');
   bg.style.cssText = 'position:fixed;inset:0;z-index:99999;background:rgba(0,0,0,.35);display:flex;align-items:flex-start;justify-content:center;padding-top:8vh';
   const I = 'width:100%;box-sizing:border-box;padding:7px 8px;border:1px solid #c9d0db;border-radius:8px;font:inherit;margin:3px 0 9px';
-  bg.innerHTML = `<div style="background:#fff;color:#222;border-radius:12px;padding:16px 18px;width:min(480px,94vw);box-shadow:0 8px 30px rgba(0,0,0,.35);font:14px/1.5 'Malgun Gothic',sans-serif">
-    <b style="color:#c62828">🎬 새 영상 점</b> <small style="color:#888">${esc(near)} · ${lat.toFixed(5)}, ${lng.toFixed(5)}</small>
-    <div style="margin-top:10px">종류</div><div style="display:flex;gap:6px;margin:3px 0 4px"><label style="flex:1;border:1px solid #f1aeb5;border-radius:8px;padding:6px 8px;cursor:pointer"><input type="radio" name="pk" value="spot"> 🎬 <b>장소 점</b><br><small style="color:#888">그 자리를 소개</small></label><label style="flex:1;border:1px solid #a5c8f0;border-radius:8px;padding:6px 8px;cursor:pointer"><input type="radio" name="pk" value="story"> <span style="color:#1971c2">◆</span> <b style="color:#1971c2">주변 이야기 점</b><br><small style="color:#888">이 근처의 문화·에피소드</small></label></div>
+  bg.innerHTML = `<div style="background:#fff;color:#222;border-radius:12px;padding:16px 18px;width:min(480px,94vw);max-height:86vh;overflow:auto;box-sizing:border-box;box-shadow:0 8px 30px rgba(0,0,0,.35);font:14px/1.5 'Malgun Gothic',sans-serif">
+    <b style="color:${MC}">${mus ? '🎵 새 음악 점' : '🎬 새 영상 점'}</b> <small style="color:#888">${esc(near)} · ${lat.toFixed(5)}, ${lng.toFixed(5)}</small>
+    <div style="margin-top:10px">종류</div><div style="display:flex;gap:6px;margin:3px 0 4px"><label style="flex:1;border:1px solid #f1aeb5;border-radius:8px;padding:6px 8px;cursor:pointer"><input type="radio" name="pk" value="spot"> ${mus ? '🎵' : '🎬'} <b${mus ? ` style="color:${MC}"` : ''}>장소 점</b><br><small style="color:#888">${mus ? '곡이 태어나거나 그려진 자리' : '그 자리를 소개'}</small></label><label style="flex:1;border:1px solid #a5c8f0;border-radius:8px;padding:6px 8px;cursor:pointer"><input type="radio" name="pk" value="story"> <span style="color:#1971c2">${mus ? '🎵' : '◆'}</span> <b style="color:#1971c2">주변 이야기 점</b><br><small style="color:#888">${mus ? '이 근처의 음악 이야기' : '이 근처의 문화·에피소드'}</small></label></div>
     <div data-rw style="display:none">범위 <small style="color:#888">(지도에 옅은 파란 원으로)</small> <select data-k="rad" style="padding:4px 6px;border:1px solid #c9d0db;border-radius:8px;font:inherit"><option value="0">원 없이</option><option value="200">200m</option><option value="500">500m</option><option value="1000">1km</option><option value="3000">3km</option><option value="10000">10km</option></select></div>
-    <div style="margin-top:10px">이름 <small style="color:#888">(예: 갈라타 탑 전망대)</small></div><input data-k="name" style="${I}" value="${esc(pre.name || '')}">
+    <div style="margin-top:10px">${mus ? '곡·장소 이름 <small style="color:#888">(예: 가고파 · 마산 앞바다)</small>' : '이름 <small style="color:#888">(예: 갈라타 탑 전망대)</small>'}</div><input data-k="name" style="${I}" value="${esc(pre.name || '')}">${mus ? `
+    <div>🎼 작곡가 <small style="color:#888">(예: 김동진 · 여러 명이면 쉼표로 · 비워도 됨)</small></div><input data-k="comp" list="compList" style="${I}" value="${esc(pre.comp || '')}">${compList()}` : ''}
     <div>간단한 설명 <small style="color:#888">(🔊 소리 설명이 이 글을 읽어 줍니다 · 비워도 됨)</small> <button type="button" data-sg style="font-size:12px;padding:2px 8px;background:#fff7e0;border:1px solid #f0c36d;border-radius:8px">💡 추천</button></div><textarea data-k="note" rows="3" style="${I};resize:vertical">${esc(pre.note || '')}</textarea>
     <div>유튜브·블로그 주소 <small style="color:#888">(여러 개면 한 줄에 하나씩 · 비워도 됨)</small></div><textarea data-k="url" rows="3" style="${I};resize:vertical" placeholder="https://www.youtube.com/watch?v=…&#10;https://youtu.be/…"></textarea>
     <div>레이어</div><select data-k="layer" style="${I}">${opts}</select><input data-k="newLayer" style="${I};display:none" placeholder="새 레이어 이름 (나라 이름 · 예: 크로아티아)" value="${esc(pre.newLayer || '')}"><div>태그 <small style="color:#888">(쉼표로 여러 개 · 예: 시장, 야경 · 비워도 됨)</small></div><input data-k="tags" style="${I}" value="${esc(pre.tags != null ? pre.tags : (cty && cty.disputed ? '분쟁지역' : ''))}">
-    <div style="text-align:right;margin-top:4px"><button data-no style="padding:6px 14px;margin-right:6px">취소</button><button data-ok style="padding:6px 18px;background:#c62828;color:#fff;border:0;border-radius:8px">🎬 만들기</button></div></div>`;
+    <div style="text-align:right;margin-top:4px"><button data-no style="padding:6px 14px;margin-right:6px">취소</button><button data-ok style="padding:6px 18px;background:${MC};color:#fff;border:0;border-radius:8px">${mus ? '🎵' : '🎬'} 만들기</button></div></div>`;
   document.body.appendChild(bg);
   const q = k => bg.querySelector(`[data-k="${k}"]`), sel = q('layer');
-  const showNew = () => { q('newLayer').style.display = sel.value === '' ? '' : 'none'; }; sel.onchange = showNew; showNew();
+  const showNew = () => { q('newLayer').style.display = sel.value === '' && !mus ? '' : 'none'; }; sel.onchange = showNew; showNew();
   const kind0 = pre.kind || lsGet('kvt_pinkind') || 'spot';
   bg.querySelectorAll('[name=pk]').forEach(r => { r.checked = r.value === kind0; r.onchange = () => { bg.querySelector('[data-rw]').style.display = bg.querySelector('[name=pk]:checked').value === 'story' ? '' : 'none'; }; });
   bg.querySelector('[data-rw]').style.display = kind0 === 'story' ? '' : 'none'; if (pre.rad) q('rad').value = String(pre.rad);
@@ -2184,11 +2223,11 @@ function vidPointForm(lat, lng, pre) {
   bg.querySelectorAll('input,textarea,select').forEach(el => el.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') end(false); if (e.key === 'Enter' && el.tagName === 'INPUT') { e.preventDefault(); end(true); } }));
   if (pre.url) q('url').value = pre.url;
   function end(ok) {
-    const v = { lat, lng, name: cleanName(q('name').value) || '', note: q('note').value.trim(), url: q('url').value.trim(), layer: sel.value, newLayer: cleanName(q('newLayer').value), tags: q('tags').value, _cty: cty, kind: (bg.querySelector('[name=pk]:checked') || {}).value || 'spot', rad: +q('rad').value || 0 };
-    bg.remove(); if (!ok) { toast('🎬 영상 점 만들기를 그만뒀습니다'); return; }
+    const v = { lat, lng, name: cleanName(q('name').value) || '', note: q('note').value.trim(), url: q('url').value.trim(), layer: sel.value, newLayer: cleanName(q('newLayer').value), tags: q('tags').value, music: mus, comp: mus ? q('comp').value.trim() : '', _cty: cty, kind: (bg.querySelector('[name=pk]:checked') || {}).value || 'spot', rad: +q('rad').value || 0 };
+    bg.remove(); if (!ok) { toast(`${KN} 만들기를 그만뒀습니다`); return; }
     if (!v.name) { toast('이름을 넣어 주세요'); vidPointForm(lat, lng, v); return; }
     if (v.url && !/https?:\/\//i.test(v.url)) { toast('주소는 http로 시작해야 합니다'); vidPointForm(lat, lng, v); return; }
-    if (FLOAT) { fsend({ t: 'vidNew', v }); toast(`🎬 '${v.name}' 영상 점을 본 창에 저장했습니다`); return; }
+    if (FLOAT) { fsend({ t: 'vidNew', v }); toast(`${KN} '${v.name}'을(를) 본 창에 저장했습니다`); return; }
     vidPointCreate(v);
   }
   bg.querySelector('[data-ok]').onclick = () => end(true); bg.querySelector('[data-no]').onclick = () => end(false);
@@ -2197,14 +2236,16 @@ function vidPointForm(lat, lng, pre) {
 }
 async function vidPointCreate(v) {   // 본 창에서만 저장 (따로 띄운 지도 창에서 찍은 것도 여기로 옴)
   let L = v.layer ? layerOf(v.layer) : null;
+  if (v.music) { if (!L) L = ensureMusicLayer(); L.visible = true; await saveLayers(); }   // 꺼 둔 레이어면 켜서 방금 찍은 점이 보이게
   if (!L) { const nm = v.newLayer ? (/^🎬/.test(v.newLayer) ? v.newLayer : '🎬 ' + v.newLayer) : '🎬 영상 가이드'; L = layers.find(x => x.name === nm) || addLayer(nm, '#e53935'); await saveLayers(); }
   const d = new Date();
-  const sh = { lat: +v.lat, lng: +v.lng, when: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`, addr: countryAt(v.lat, v.lng) || '', memo: v.name || '영상 점', note: v.note || undefined, file: '', inFolder: false, vlinks: [], layer: L.id, dir: L.name, dev: DEV };
+  const sh = { lat: +v.lat, lng: +v.lng, when: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`, addr: countryAt(v.lat, v.lng) || '', memo: v.name || (v.music ? '음악 점' : '영상 점'), note: v.note || undefined, file: '', inFolder: false, vlinks: [], layer: L.id, dir: L.name, dev: DEV };
   for (const u of (String(v.url || '').match(/https?:\/\/\S+/gi) || [])) { const l = mkVLink(u, '', '', 'me'); if (l.kind === 'yt' ? sh.vlinks.some(x => x.id === l.id && (x.t || 0) === (l.t || 0)) : sh.vlinks.some(x => x.u === l.u)) continue; if (l.kind === 'yt') { const m = await ytMeta(l.id).catch(() => null); if (m) { l.title = m.title; l.ch = m.ch; } } sh.vlinks.push(l); }
   if (v.tags) setTags(sh, String(v.tags).split(/[,，#\n]+/));
+  if (v.comp) setComps(sh, v.comp);
   if (v.kind === 'story') setStory(sh, true, v.rad); try { lsSet('kvt_pinkind', v.kind === 'story' ? 'story' : 'spot'); } catch (e) {}
   shots.push(sh); await vidSave(sh); renderRoutes(); openVidCard(sh); fillCity(sh).then(() => { if (vidNow === sh) openVidCard(sh, true); });
-  toast(`${isStory(sh) ? '🔷 주변 이야기 점' : '🎬 영상 점'} '${sh.memo}'을(를) '${L.name}' 레이어에 만들었습니다${sh.vlinks.length ? ` · 링크 ${sh.vlinks.length}개` : ' · 카드에서 링크를 넣을 수 있습니다'}`);
+  toast(`${isMusic(sh) ? (isStory(sh) ? '🎵 주변 이야기 점' : '🎵 음악 점') : isStory(sh) ? '🔷 주변 이야기 점' : '🎬 영상 점'} '${sh.memo}'을(를) '${L.name}' 레이어에 만들었습니다${sh.vlinks.length ? ` · 링크 ${sh.vlinks.length}개` : ' · 카드에서 링크를 넣을 수 있습니다'}`);
 }
 function vidTargetLayer() {
   const A = layerOf(activeLayer); if (A && /^🎬/.test(A.name)) return A;
@@ -2228,13 +2269,14 @@ function readVidWpts(doc, layerId) {
     if (!links.length) return;
     const vl = links.map(a => { const tx = own(a, 'text'), k = tx.lastIndexOf(' | '), title = k < 0 ? tx : tx.slice(0, k), ch = k < 0 ? '' : tx.slice(k + 3); const l = mkVLink(a.getAttribute('href'), title, ch, ai ? 'ai' : 'me'); if (/svt:star/.test(own(a, 'type'))) l.star = true; return l; });
     const lat = +w.getAttribute('lat'), lng = +w.getAttribute('lon'), d = new Date();
-    out.push({ lat, lng, when: own(w, 'time') || `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} 00:00:${String(k % 60).padStart(2, '0')}`, addr: countryAt(lat, lng) || '', memo: cleanName(own(w, 'name')) || '영상 점', file: '', inFolder: false, vlinks: vl, note: own(w, 'desc'), layer: layerId, dev: DEV });
+    const tg = /^태그: (.+)$/.exec(own(w, 'cmt'));
+    out.push({ ...(tg ? { tags: tg[1] } : {}), lat, lng, when: own(w, 'time') || `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} 00:00:${String(k % 60).padStart(2, '0')}`, addr: countryAt(lat, lng) || '', memo: cleanName(own(w, 'name')) || '영상 점', file: '', inFolder: false, vlinks: vl, note: own(w, 'desc'), layer: layerId, dev: DEV });
   });
   return out;
 }
 
 function vidFor(lat, lng, name) {   // 이미 근처(30m)에 영상 점이 있으면 그것을, 없으면 새로
-  const ex = shots.find(sh => isVid(sh) && dist(sh.lat, sh.lng, lat, lng) < 30);
+  const ex = shots.find(sh => isVid(sh) && !isMusic(sh) && dist(sh.lat, sh.lng, lat, lng) < 30);
   if (ex) { openVidCard(ex); return; }
   newVidPoint(lat, lng, name);
 }
@@ -2292,7 +2334,7 @@ async function suggestLayerNote(L) {
   const names = vs.map(v => v.memo).filter(Boolean);
   if (!names.length) return '';
   const nm = L.name.replace(/^🎬\s*/, '');
-  return `${nm}: ${ctys.length ? ctys.join('·') + '의 ' : ''}${names.length}곳을 모은 영상 가이드입니다.\n들르는 곳: ${names.slice(0, 12).join(' → ')}${names.length > 12 ? ' …' : ''}\n(이 모음의 특징, 추천 순서, 걸리는 시간, 나만의 팁을 덧붙여 보세요.)`;
+  return `${nm}: ${ctys.length ? ctys.join('·') + '의 ' : ''}${names.length}곳을 모은 ${isMusicL(L) ? '음악 여행' : '영상 가이드'}입니다.\n들르는 곳: ${names.slice(0, 12).join(' → ')}${names.length > 12 ? ' …' : ''}\n(이 모음의 특징, 추천 순서, 걸리는 시간, 나만의 팁을 덧붙여 보세요.)`;
 }
 $('vidCard').querySelector('.vcMove').onclick = async () => {   // 🗂 다른 레이어로 옮기기
   const sh = vidNow; if (!sh) return;
@@ -2344,7 +2386,7 @@ addEventListener('keydown', e => {
 $('vidCard').querySelector('.vcMv').onclick = () => { if (vidNow) vidMvStart(vidNow); };
 $('vidCard').querySelector('.vcTag').onclick = async () => { const sh = vidNow; if (!sh) return; const t = await tagDlg(sh); if (t === null) return; setTags(sh, t); await vidSave(sh); openVidCard(sh, true); toast(t.length ? '🏷 태그를 저장했습니다: ' + t.map(x => '#' + x).join(' ') : '🏷 태그를 모두 뺐습니다'); };
 $('vidCard').querySelector('.vcRen').onclick = () => { if (vidNow) pointEditForm(vidNow); };
-$('vidCard').querySelector('.vcDelPt').onclick = async () => { const sh = vidNow; if (!sh) return; if (!confirm(`'${sh.memo}' 영상 점과 링크 ${sh.vlinks.length}개를 지울까요?`)) return; const i = shots.indexOf(sh); if (i >= 0) shots.splice(i, 1); $('vidCard').style.display = 'none'; await vidSave(sh); toast('🗑 영상 점을 지웠습니다'); };
+$('vidCard').querySelector('.vcDelPt').onclick = async () => { const sh = vidNow; if (!sh) return; if (!confirm(`'${sh.memo}' ${ptKind(sh)}과 링크 ${sh.vlinks.length}개를 지울까요?`)) return; const i = shots.indexOf(sh), pk = ptKind(sh); if (i >= 0) shots.splice(i, 1); $('vidCard').style.display = 'none'; await vidSave(sh); toast(`🗑 ${pk}을 지웠습니다`); };
 // 📍 지금 위치 표시 (나라_도시 자동)
 let hereT = null;
 function updHere() {
@@ -4746,6 +4788,7 @@ async function initLayerData() {
     migrated = true;
   }
   if (!layers.length) layers = [{ id: 'LT', name: '온라인 여행 길', color: '#d93025', visible: true, locked: false }];
+  if (lsGet('kvt_muslay') !== '1') { ensureMusicLayer(); lsSet('kvt_muslay', '1'); await saveLayers(); }   // 🎵 「음악여행」 레이어는 처음 한 번만 만듦 (지우면 다시 안 생김 · 🎵로 찍으면 다시 생김)
   if (!segMeta) segMeta = {};
   const shotsNow = (await DB.getSetting('shots').catch(() => null)) || [];
   for (const [seg, a] of segPts) if (!segMeta[seg]) {
@@ -4765,8 +4808,8 @@ async function initLayerData() {
   return migrated;
 }
 async function initLayers() {   // 노선(그린 코스) 쪽
-  routes.forEach(r => { if (!r.layer || !layerOf(r.layer)) r.layer = (layers.find(L => L.id !== 'LT') || layers[0]).id; });
-  if (!layers.some(L => L.id !== 'LT') && routes.length) { const L = addLayer('내 코스', LCOLORS[0]); routes.forEach(r => { if (r.layer === 'LT') r.layer = L.id; }); markLayer(L.id); await saveLayers(); }
+  routes.forEach(r => { if (!r.layer || !layerOf(r.layer)) r.layer = (layers.find(L => L.id !== 'LT' && L.id !== MUS_ID) || layers[0]).id; });
+  if (!layers.some(L => L.id !== 'LT' && L.id !== MUS_ID) && routes.length) { const L = addLayer('내 코스', LCOLORS[0]); routes.forEach(r => { if (r.layer === 'LT') r.layer = L.id; }); markLayer(L.id); await saveLayers(); }
   await DB.setSetting('routes', routes).catch(() => {});
 }
 // 레이어 파일
@@ -4788,7 +4831,7 @@ function layerGpx(L) {
   const cs = routes.filter(r => r.layer === L.id && r.pts && r.pts.length);
   const rs = recList().filter(r => r.layer === L.id);
   const ws = shots.filter(sh => shotLayer(sh) === L).map(sh => isVid(sh)
-    ? `  <wpt lat="${sh.lat.toFixed(6)}" lon="${sh.lng.toFixed(6)}"><name>${xe(sh.memo)}</name>${sh.note ? `<desc>${xe(sh.note)}</desc>` : ''}${sh.vlinks.map(l => `<link href="${xe(l.kind === 'yt' && l.t ? l.u + '&t=' + l.t + 's' : l.u)}"><text>${xe([l.title, l.ch].filter(Boolean).join(' | '))}</text><type>${l.kind === 'yt' ? 'youtube' : 'web'}${l.star ? ' svt:star' : ''}</type></link>`).join('')}<type>영상</type></wpt>`
+    ? `  <wpt lat="${sh.lat.toFixed(6)}" lon="${sh.lng.toFixed(6)}"><name>${xe(sh.memo)}</name>${isMusic(sh) && sh.tags ? `<cmt>${xe('태그: ' + sh.tags)}</cmt>` : ''}${sh.note ? `<desc>${xe(sh.note)}</desc>` : ''}${sh.vlinks.map(l => `<link href="${xe(l.kind === 'yt' && l.t ? l.u + '&t=' + l.t + 's' : l.u)}"><text>${xe([l.title, l.ch].filter(Boolean).join(' | '))}</text><type>${l.kind === 'yt' ? 'youtube' : 'web'}${l.star ? ' svt:star' : ''}</type></link>`).join('')}<type>영상</type></wpt>`
     : `  <wpt lat="${sh.lat.toFixed(6)}" lon="${sh.lng.toFixed(6)}"><name>${xe(sh.memo || sh.when)}</name><desc>${xe([sh.addr, sh.when, sh.file].filter(Boolean).join(' · '))}</desc><type>캡처</type></wpt>`);
   return `<?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" creator="${xe(document.title)}" xmlns="http://www.topografix.com/GPX/1/1">
@@ -5145,7 +5188,7 @@ async function fillCity(sh) {   // 도시 칸 자동 (구글 지오코더가 있
 }
 // 🌍 영상 점을 나라 레이어로 한꺼번에 정리
 async function vidToCountries() {
-  const vids = shots.filter(isVid); if (!vids.length) { toast('영상 점이 없습니다'); return; }
+  const vids = shots.filter(sh => isVid(sh) && !isMusic(sh)); if (!vids.length) { toast('영상 점이 없습니다'); return; }
   const plan = [];
   for (const sh of vids) {
     const r = await ctyLayerFor(+sh.lat, +sh.lng); if (!r) continue;
@@ -5190,7 +5233,7 @@ function gsLinks(vs) {
 }
 function gsLayerFor(name, LS) {
   name = cleanName(name) || '🎬 영상 가이드';
-  let L = layers.find(x => x.name === name);
+  let L = layers.find(x => x.name === name) || (name === MUS_NAME ? ensureMusicLayer() : null);
   if (!L) { const m = (LS || []).find(x => x.name === name); L = addLayer(name, m && /^#[0-9a-f]{6}$/i.test(m.color) ? m.color : '#e53935'); if (m && m.note) L.note = m.note; if (m) L.gmt = m.mt || 0; }
   return L;
 }
@@ -5292,11 +5335,11 @@ async function gsExportXlsx() {
   const tf = tagF();
   if (gsOn() && url && !tf) { await gsSync('auto'); const id = (/\/d\/([^/]+)/.exec(url) || [])[1]; if (id) { window.open(`https://docs.google.com/spreadsheets/d/${id}/export?format=xlsx`, '_blank'); toast('📥 구글 표를 엑셀(.xlsx)로 내려받습니다'); return; } }
   const X = await loadXlsxLib(), vids = shots.filter(isVid).filter(sh => !tf || tagsOf(sh).includes(tf));
-  const P = [['ID', '레이어', '순서', '이름', '설명', '위도', '경도', '국가', '도시', '태그', '만든날', '고친날', '상태']], V = [['포인트ID', '영상 주소', '제목', '채널', '시작 시각', '라이선스', '별표']], LL = [['레이어', '설명', '색', '고친날']];
-  vids.forEach(sh => { const o = gsOut(sh), id = o.id || o.tmp; P.push([id, o.layer, o.ord, o.name, o.note, o.lat, o.lng, o.country, o.city, o.tags, o.created, o.mt ? new Date(o.mt) : '', '사용']); o.videos.forEach(v => V.push([id, v.url, v.title, v.ch, mmss(v.start), v.lic, v.star ? '★' : ''])); });
+  const P = [['ID', '레이어', '순서', '이름', '설명', '위도', '경도', '국가', '도시', '태그', '만든날', '고친날', '상태', '작곡가']], V = [['포인트ID', '영상 주소', '제목', '채널', '시작 시각', '라이선스', '별표']], LL = [['레이어', '설명', '색', '고친날']];
+  vids.forEach(sh => { const o = gsOut(sh), id = o.id || o.tmp; P.push([id, o.layer, o.ord, o.name, o.note, o.lat, o.lng, o.country, o.city, tagsOf(sh).filter(t => !t.startsWith(COMP_TAG)).join(', '), o.created, o.mt ? new Date(o.mt) : '', '사용', compStr(sh)]); o.videos.forEach(v => V.push([id, v.url, v.title, v.ch, mmss(v.start), v.lic, v.star ? '★' : ''])); });
   const used = new Set(vids.map(sh => sh.layer || 'LT')); layers.filter(L => used.has(L.id)).forEach(L => LL.push([L.name, L.note || '', L.color || '', L.gmt ? new Date(L.gmt) : '']));
   const wb = X.utils.book_new();
-  [['포인트', P, [9, 18, 6, 18, 40, 11, 11, 10, 10, 14, 19, 19, 7]], ['영상', V, [10, 45, 40, 20, 10, 10, 6]], ['레이어', LL, [22, 50, 10, 19]]].forEach(([n, a, w]) => { const ws = X.utils.aoa_to_sheet(a, { cellDates: true, dateNF: 'yyyy-mm-dd hh:mm:ss' }); ws['!cols'] = w.map(x => ({ wch: x })); X.utils.book_append_sheet(wb, ws, n); });
+  [['포인트', P, [9, 18, 6, 18, 40, 11, 11, 10, 10, 14, 19, 19, 7, 16]], ['영상', V, [10, 45, 40, 20, 10, 10, 6]], ['레이어', LL, [22, 50, 10, 19]]].forEach(([n, a, w]) => { const ws = X.utils.aoa_to_sheet(a, { cellDates: true, dateNF: 'yyyy-mm-dd hh:mm:ss' }); ws['!cols'] = w.map(x => ({ wch: x })); X.utils.book_append_sheet(wb, ws, n); });
   X.writeFile(wb, `영상 포인트 DB${tf ? '_' + cleanName(tf) : ''}_${today()}.xlsx`);
   toast(`📥 영상 포인트 ${vids.length}개를 엑셀로 저장했습니다${tf ? ` (🏷 #${tf} 만)` : gsOn() ? '' : ' (구글 표 연결 전이라 이 기기 기록으로 만들었습니다)'}`);
 }
@@ -5316,7 +5359,7 @@ async function gsImportXlsx(file) {
   P.forEach(r => {
     const id = S(r['ID']), lat = +r['위도'], lng = +r['경도']; if (!isFinite(lat) || !isFinite(lng) || (!lat && !lng)) return;
     const real = /^P\d+$/.test(id);
-    pts.push({ id: real ? id : '', tmp: real ? '' : (id || 'x' + pts.length), layer: S(r['레이어']), ord: r['순서'] === '' ? '' : +r['순서'], name: S(r['이름']), note: S(r['설명']), lat, lng, country: S(r['국가']), city: S(r['도시']), tags: S(r['태그']), created: S(r['만든날']), mt: tms(r['고친날']) || now, status: S(r['상태']) === '삭제' ? '삭제' : '사용', videos: vids[id] || [] });
+    pts.push({ id: real ? id : '', tmp: real ? '' : (id || 'x' + pts.length), layer: S(r['레이어']), ord: r['순서'] === '' ? '' : +r['순서'], name: S(r['이름']), note: S(r['설명']), lat, lng, country: S(r['국가']), city: S(r['도시']), tags: (t => { setComps(t, [compStr(t), S(r['작곡가'])].filter(Boolean).join(', ')); return t.tags || ''; })({ tags: S(r['태그']) }), created: S(r['만든날']), mt: tms(r['고친날']) || now, status: S(r['상태']) === '삭제' ? '삭제' : '사용', videos: vids[id] || [] });
   });
   const LS = rowsOf('레이어').map(r => ({ name: S(r['레이어']), note: S(r['설명']), color: S(r['색']), mt: tms(r['고친날']) })).filter(x => x.name);
   if (!confirm(`📤 '${file.name}'에서 영상 포인트 ${pts.length}개를 가져올까요?\n같은 ID는 「고친날」이 더 늦은 쪽으로 맞춥니다.${gsOn() ? '\n구글 표에도 함께 반영합니다.' : ''}`)) return;
@@ -5613,7 +5656,7 @@ function renderRoutes() {
     const t = mk('span', { className: 'lname', textContent: `${L.locked ? '🔒 ' : ''}${L.name}`, title: '눌러서 이 레이어가 있는 곳을 지도에 크게 (여러 나라면 나라 고르기)' });
     t.onclick = () => layerZoom(L.id);
     const lenM = mine.filter(r => !r.closed).reduce((a2, r) => a2 + pathLen(r.pts), 0), areaM = mine.filter(r => r.closed).reduce((a2, r) => a2 + geArea(r.pts), 0);
-    const cnt = mk('small', { className: 'lcnt', textContent: [lenM ? fmtLen(lenM) : '', areaM ? geFmt(areaM) + '㎡' : '', nShot ? `📷${nShot}` : '', nVid ? `▶${nVid}` : ''].filter(Boolean).join(' · ') || '비어 있음', title: `조각 ${mine.length}개 (기록 ${nRec} · 그림 ${nDraw})` });
+    const cnt = mk('small', { className: 'lcnt', textContent: [lenM ? fmtLen(lenM) : '', areaM ? geFmt(areaM) + '㎡' : '', nShot ? `📷${nShot}` : '', nVid ? `${isMusicL(L) ? '🎵' : '▶'}${nVid}` : ''].filter(Boolean).join(' · ') || '비어 있음', title: `조각 ${mine.length}개 (기록 ${nRec} · 그림 ${nDraw})` });
     const s = mk('button', { id: 'ls_' + L.id, className: 'lsave' });
     s.onclick = async () => {
       if (editingDirty() && editLayerId() === L.id) { await $('bRSave').onclick({ keep: true }); }
@@ -5980,7 +6023,7 @@ $('bRScan').onclick = async () => {
         readTrks(doc, (n, c, p, ty) => take(L, cleanName(n) || '코스', c && c !== '나라 미정' ? cleanName(c) : null, p, f.lastModified, ty));
         readVidWpts(doc, L.id).forEach(v => { if (!shots.some(x => isVid(x) && Math.abs(x.lat - v.lat) < 1e-6 && Math.abs(x.lng - v.lng) < 1e-6)) { v.dir = L.name; shots.push(v); add++; } });
       } else if (h.kind === 'directory' && nm !== '백업') {   // 예전 방식(나라 폴더)
-        const L = layers.find(x => x.name === '내 코스') || layers.find(x => x.id !== 'LT') || layers[0];
+        const L = layers.find(x => x.name === '내 코스') || layers.find(x => x.id !== 'LT' && x.id !== MUS_ID) || layers[0];
         for await (const [fn, fh] of h.entries()) {
           if (fh.kind !== 'file' || !/\.gpx$/i.test(fn)) continue;
           const f = await fh.getFile(), doc = new DOMParser().parseFromString(await f.text(), 'application/xml');
@@ -6495,7 +6538,8 @@ function initMapControls() {
   const bI = mkBtn('🏷', '지도 위 가게·명소 로고 누르기 켜기/끄기 (누르면 구글 장소 카드)', () => setIconsOn(!iconsOn));
   const bC = mkBtn('🔵', '로드뷰가 있는 길(파란 선) 보기 켜기/끄기', () => { $('oCover').checked = !$('oCover').checked; $('oCover').onchange(); syncC(); });
   const syncC = () => bC.classList.toggle('on', $('oCover').checked); $('oCover').addEventListener('change', syncC); setTimeout(syncC, 0);
-  const bP = mkBtn('🎬', '🎬 영상 점 찍기: 누른 뒤 지도에서 원하는 곳을 누르면 이름·설명·유튜브 주소를 넣는 창이 뜹니다', () => setPinMode(!pinMode)); pinBtns.push(bP);
+  const bP = mkBtn('🎬', '🎬 영상 점 찍기: 누른 뒤 지도에서 원하는 곳을 누르면 이름·설명·유튜브 주소를 넣는 창이 뜹니다', () => setPinMode(pinMode !== true)); pinBtns.push(bP);
+  const bMu = mkBtn('🎵', '🎵 음악 점 찍기: 누른 뒤 지도에서 원하는 곳을 누르면 곡 이름·작곡가·이야기·유튜브 주소를 넣는 창이 뜹니다 (「음악여행」 레이어에 저장)', () => setPinMode(pinMode === 'music' ? false : 'music')); musBtns.push(bMu);   // 세로 줄은 지도 밖으로 잘릴 수 있어 아래 가로 줄에 둠
   const bR = mkBtn('📏', '📏 거리 재기: 지도를 눌러 점을 이으면 거리가 나옵니다 (오른쪽 클릭 = 마지막 점 빼기 · Esc = 끝)', () => setRuler(!rulerOn)); rulerBtns.push(bR);
   const bNt = mkBtn('📝', '📝 지도에 설명도 보이기 / 끄기 (이름표 아래에 설명 앞부분)', () => setMapNote(!mapNoteOn())); noteBtns.push(bNt); bNt.classList.toggle('on', mapNoteOn());
   const bLb = mkBtn('⬜', '⬜ 이름표 흰 바탕 켜기 / 끄기 (끄면 글씨에 흰 후광만)', () => setLblBox(!lblBoxOn())); boxBtns.push(bLb); applyLblBox();
@@ -6507,7 +6551,7 @@ function initMapControls() {
   const bX = mkBtn('🗑', '지도에 보이는 노선 지우기 (저장한 노선·GPX 파일은 그대로)', clearMapRoutes);
   const bN = mkBtn('✂', '새로 시작: 지금 그린 선은 저장하고, 앞 점과 잇지 않은 새 선을 그리기', () => drawNewPiece());
   const bB = mkBtn('⬚', '범위 선택 켜기/끄기: 선을 누르면 하나씩 더 고르기, 끌면 네모 안의 선(🔧 고치는 중엔 점) 고르기 · PC는 Shift + 클릭/끌기', () => setBoxMode(!boxMode));
-  box2.append(bD, bE, bN, bU, bB, bX);
+  box2.append(bMu, bD, bE, bN, bU, bB, bX);
   mapCtl = { bMe, bSv, bGo, bD, bU, bB, bN, bI, bE };
   const ban = document.createElement('div'); ban.id = 'drawBanner'; map.controls[google.maps.ControlPosition.TOP_CENTER].push(ban); banEl = ban; setIconsOn(lsGet('kvt_icons') !== '0', true); bN.style.display = 'none';
   map.controls[google.maps.ControlPosition.RIGHT_TOP].push(box);
@@ -6736,7 +6780,7 @@ function goTo(lat, lng, label) {
   new google.maps.StreetViewService().getPanorama({ location: ll, radius: 1000, preference: google.maps.StreetViewPreference.NEAREST, sources: [google.maps.StreetViewSource.OUTDOOR] })
     .then(({ data }) => { teleport = true; pano.setPano(data.location.pano); $('oFollow').checked = true; toast(`🔍 ${label || '검색한 곳'} 근처 로드뷰로 이동했습니다`); })
     .catch(() => toast(`${label || '그곳'} 근처 1km 안에 로드뷰가 없습니다. 지도에서 파란 선(로드뷰 있는 길)을 클릭해 보세요.`));
-  $('oCover').checked = true; coverage.setMap(map); $('oCover').dispatchEvent(new Event('change'));
+  $('oCover').checked = true; $('oCover').dispatchEvent(new Event('change'));
 }
 // 도·분·초 좌표 읽기: 31°42′15.5″N, 35°12′27.3″E · N 31°42′15.67″, E 35°12′27″ · 31 42 15.5 N 35 12 27.3 E · 31°42.258'N 35°12.455'E · 북위/동경 · S/W는 음수
 function parseDMS(q) {
@@ -6965,8 +7009,8 @@ function capGroupNow(lat, lng) {
 const sidoFromAddr = a => { const parts = String(a || '').split(',').map(x => x.trim()).filter(x => x && x !== '대한민국'); return parts.length ? parts[0].split(/\s+/)[0] : ''; };
 function capGroupOfK(sh) { return fsSafe(sh.grp || sidoFromAddr(sh.addr) || '시도 미정'); }
 // 지도 위 HTML 이름표(📷 오른쪽 메모)
-function memoLabel(lat, lng, text, onClick) {
-  const el = document.createElement('div'); el.className = 'shotMemo kmemo'; el.textContent = text; el.title = text;
+function memoLabel(lat, lng, text, onClick, note, cls) {
+  const el = document.createElement('div'); el.className = 'shotMemo kmemo' + (cls ? ' ' + cls : ''); el.textContent = text; el.title = text;
   el.addEventListener('click', e => { e.stopPropagation(); onClick(); }); el.addEventListener('mousedown', e => e.stopPropagation());
   const ov = new kakao.maps.CustomOverlay({ content: el, position: new kakao.maps.LatLng(lat, lng), xAnchor: 0, yAnchor: 0.5, zIndex: 41, clickable: true });
   ov.setMap(map && map._k);

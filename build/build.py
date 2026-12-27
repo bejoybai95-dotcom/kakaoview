@@ -91,8 +91,8 @@ s = s.replace("const START = { lat:", "const START_G = { lat:", 1) if False else
 # ---------- 4. 카카오에 없는 것 감추기 · 있는 것 더하기 ----------
 # 🏷 구글 장소 로고 카드 (카카오 지도에는 누를 수 있는 가게 로고가 없음)
 R("  box.append(bMe, bSv, bGo, bFl, bI, bC, bP, bR, bNt, bLb);", "  box.append(bMe, bSv, bGo, bFl, bC, bP, bR, bNt, bLb); bI.style.display = 'none';")
-R("  box2.append(bMe2, bD, bE, bU, bB, bI, bC, bP, bR2, bN2, bLb2, bX); map.controls[google.maps.ControlPosition.LEFT_BOTTOM].push(box2); initBoxSelect();",
-  "  box2.append(bMe2, bD, bE, bU, bB, bC, bP, bR2, bN2, bLb2, bX); map.controls[google.maps.ControlPosition.LEFT_BOTTOM].push(box2); initBoxSelect();")
+R("  box2.append(bMe2, bD, bE, bU, bB, bI, bC, bP, bMu, bR2, bN2, bLb2, bX); map.controls[google.maps.ControlPosition.LEFT_BOTTOM].push(box2); initBoxSelect();",
+  "  box2.append(bMe2, bD, bE, bU, bB, bC, bP, bMu, bR2, bN2, bLb2, bX); map.controls[google.maps.ControlPosition.LEFT_BOTTOM].push(box2); initBoxSelect();")
 # 자전거 길(카카오 지도) 보기
 R("""        <label><input type="checkbox" id="oCover"> 스트리트뷰가 있는 길(파란 선) 보기</label>""",
   """        <label><input type="checkbox" id="oCover"> 스트리트뷰가 있는 길(파란 선) 보기</label>
@@ -119,6 +119,10 @@ R("function routeArea(r) { return r.country || (r.pts && r.pts.length ? ctyOf(+r
   "function routeArea(r) { return r.pts && r.pts.length ? areaOfK(+r.pts[0][0], +r.pts[0][1]) : AREA_NONE; }")
 m = re.search(r'<label for="rCty" title="[^"]*">🌍 국가</label>', s); assert m, 'rCty label'
 s = s[:m.start()] + '<label for="rCty" title="고른 지자체(시도_시군구) 안의 선·📷·영상 점만 지도에 보이고, 지도는 그 지역에 맞춰 크게 보입니다 (레이어 파일은 그대로)">🏙 지역</label>' + s[m.end():]
+
+# 🎵 음악여행: 보기 글을 국내 노래로
+R("(예: 몰다우 · 블타바 강)", "(예: 가고파 · 마산 앞바다)")
+R("(예: 스메타나 · 여러 명이면", "(예: 김동진 · 여러 명이면")
 
 # ---------- 5. 카카오 전용 함수로 바꾸기 ----------
 for fn in ['memoLabel', 'pxToLL', 'step', 'doSearch', 'capGroupNow']:
