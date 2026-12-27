@@ -10,8 +10,8 @@ function capGroupNow(lat, lng) {
 const sidoFromAddr = a => { const parts = String(a || '').split(',').map(x => x.trim()).filter(x => x && x !== '대한민국'); return parts.length ? parts[0].split(/\s+/)[0] : ''; };
 function capGroupOfK(sh) { return fsSafe(sh.grp || sidoFromAddr(sh.addr) || '시도 미정'); }
 // 지도 위 HTML 이름표(📷 오른쪽 메모)
-function memoLabel(lat, lng, text, onClick) {
-  const el = document.createElement('div'); el.className = 'shotMemo kmemo'; el.textContent = text; el.title = text;
+function memoLabel(lat, lng, text, onClick, note, cls) {
+  const el = document.createElement('div'); el.className = 'shotMemo kmemo' + (cls ? ' ' + cls : ''); el.textContent = text; el.title = text;
   el.addEventListener('click', e => { e.stopPropagation(); onClick(); }); el.addEventListener('mousedown', e => e.stopPropagation());
   const ov = new kakao.maps.CustomOverlay({ content: el, position: new kakao.maps.LatLng(lat, lng), xAnchor: 0, yAnchor: 0.5, zIndex: 41, clickable: true });
   ov.setMap(map && map._k);
