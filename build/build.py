@@ -3,6 +3,7 @@
    python3 build.py <구글 앱 html> <카카오 앱 html 출력>
    - kshim.js : 카카오 지도·로드뷰 위의 google.maps 흉내
    - kover.js : 카카오 전용 함수(자동 전진·검색·시도 폴더·경계 GPX 등)
+   - kmonth.js : 🗓 좋은 달 추천·고르기·거르기
 """
 import re, sys, os
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -124,13 +125,59 @@ s = s[:m.start()] + '<label for="rCty" title="고른 지자체(시도_시군구)
 R("(예: 몰다우 · 블타바 강)", "(예: 가고파 · 마산 앞바다)")
 R("(예: 스메타나 · 여러 명이면", "(예: 김동진 · 여러 명이면")
 
+# ---------- 4c. 🗓 좋은 달 (kmonth.js): 넣을 때 추천 → 사람이 고름 · 이름 옆 표시 · 이번 달 좋은 곳 ----------
+R("want: true, fav: true, layer: capL.id, dev: DEV };\n  shots.push(rec);",
+  "want: true, fav: true, layer: capL.id, dev: DEV };\n  const bm = await bmAsk(memo, lat, lng); if (!bm) { toast('저장하지 않았습니다'); return; }\n  bmSet(rec, bm); if (!bmPass(rec)) bmFilter('', true);\n  shots.push(rec);")
+R("toast(`★ '${memo}' 을(를) '${capL.name}' 레이어의", "toast(`★ '${memo}' (${bmLbl(rec)}) 을(를) '${capL.name}' 레이어의")
+# 지도 이름표·거르기 (본 창 📷, 지도 창 📷, 영상·음악 점)
+R("if (SL && !SL.visible) return;   // 레이어를 숨기면 그 레이어의 📷도 숨김", "if (SL && !SL.visible && !bmF()) return; if (!bmPass(sh)) return;   // 레이어를 숨기면 그 레이어의 📷도 숨김 (🗓 달로 거를 때는 모든 레이어)")
+R("google.maps.event.trigger(m, 'click'), sh.note);", "google.maps.event.trigger(m, 'click'), sh.note, '', bmLbl(sh));")
+R("const L = layers.length ? shotLayer(sh) : null; if (L && !L.visible) return;\n      const go", "const L = layers.length ? shotLayer(sh) : null; if (L && !L.visible && !bmF()) return; if (!bmPass(sh)) return;\n      const go")
+R("fm.push(memoLabel(sh.lat, sh.lng, sh.memo, go, sh.note));", "fm.push(memoLabel(sh.lat, sh.lng, sh.memo, go, sh.note, '', bmLbl(sh)));")
+R("if (tf) return tagsOf(sh).includes(tf); return !(L && !L.visible); });", "if (!bmPass(sh)) return false; if (tf) return tagsOf(sh).includes(tf); return !!bmF() || !(L && !L.visible); });")
+R("sh.note, mus ? 'mus' : ''));", "sh.note, mus ? 'mus' : '', bmLbl(sh)));")
+# 태그 글: '#좋은달:4월 벚꽃' → '🌸 4월 벚꽃' (말풍선·앨범·사진 쪽·영상 카드)
+n1 = s.count("'#' + esc(t)).join(' ')"); assert n1 == 3, n1
+s = s.replace("'#' + esc(t)).join(' ')", "esc(tagTxt(t))).join(' ')")
+R("ts.forEach(t => { const b = document.createElement('button'); b.textContent = '#' + t;", "ts.forEach(t => { const b = document.createElement('button'); b.textContent = tagTxt(t);")
+# ✏️ 정보 고치기: 태그 칸 대신 달 단추로
+R("!(mus && t.startsWith(COMP_TAG))).join(', '))}\">\n    <div>도시</div>", "!isBmTag(t) && !(mus && t.startsWith(COMP_TAG))).join(', '))}\">\n    <div>🗓 좋은 달 <small style=\"color:#888\">(추천을 누르거나 달을 직접 고르세요)</small></div><div data-bm></div>\n    <div>도시</div>")
+R("  bg.querySelector('[data-sg]').onclick = async e => { const b = e.target; b.disabled = true; b.textContent = '찾는 중…'; const r = await suggestPointNote(cleanName(q('name').value) || sh.memo", "  const bmE = bmBox(bg.querySelector('[data-bm]'), bmRecs(sh.memo, sh.lat, sh.lng, null), bmOf(sh), false); bmFind(sh.memo, sh.lat, sh.lng).then(i => { if (i && bg.isConnected) bmE.setRec(bmRecs(sh.memo, sh.lat, sh.lng, i)); });\n  bg.querySelector('[data-sg]').onclick = async e => { const b = e.target; b.disabled = true; b.textContent = '찾는 중…'; const r = await suggestPointNote(cleanName(q('name').value) || sh.memo")
+R("comp = mus ? q('comp').value : '';\n    bg.remove();", "comp = mus ? q('comp').value : '', bm = bmE.get();\n    bg.remove();")
+R("setTags(sh, tags); if (mus) setComps(sh, comp);", "setTags(sh, tags); if (mus) setComps(sh, comp); bmSet(sh, bm);")
+m = re.search(r'(<div class="row" id="rCtyRow">.*?</div>)\n', s); assert m, 'rCtyRow'
+s = s[:m.end(1)] + """
+      <div class="row" id="bmRow"><button id="bmNow" title="좋은 달에 이번 달이 들어 있는 곳만 지도에 보입니다 (한 번 더 누르면 모두)"></button><select id="bmSel" title="다른 달에 좋은 곳 보기" aria-label="다른 달에 좋은 곳 보기"></select><button id="bmBulk" title="이미 저장한 곳의 좋은 달을 추천 목록으로 보고, 체크한 것만 넣습니다">💡 저장한 곳 달 추천</button></div>""" + s[m.end(1):]
+R("  .shotMemo.mus { max-width: 240px; }", """  .shotMemo.bm { display: flex; max-width: 250px; } .shotMemo.bm > span { overflow: hidden; text-overflow: ellipsis; } .shotMemo.bm > i { flex: none; font-style: normal; margin-left: 5px; color: #b3261e; }
+  #bmRow { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; } #bmRow button, #bmRow select { font: inherit; font-size: 13px; color: #1d2433; padding: 6px 10px; border: 1px solid #c9d0db; border-radius: 8px; background: #fff; cursor: pointer; } #bmRow button.on, #bmRow select.on { background: #1a73e8; border-color: #1a73e8; color: #fff; }
+  .bmDlg { position: fixed; inset: 0; z-index: 100000; background: rgba(0,0,0,.35); display: flex; align-items: flex-start; justify-content: center; padding-top: 7vh; }
+  .bmCard { background: #fff; color: #222; border-radius: 12px; padding: 16px 18px; width: min(440px,94vw); box-sizing: border-box; max-height: 86vh; overflow: auto; box-shadow: 0 8px 30px rgba(0,0,0,.35); font: 14px/1.5 'Malgun Gothic',sans-serif; }
+  .bmCard.bmWide { width: min(520px,94vw); display: flex; flex-direction: column; }
+  .bmHint { color: #5b6472; font-size: 12.5px; margin: 3px 0 10px; }
+  .bmBox { margin: 3px 0 9px; } .bmBox button, .bmFoot button, .bmRow > button { font: inherit; color: #222; cursor: pointer; border: 1px solid #c9d0db; background: #fff; border-radius: 8px; }
+  .bmFrom { font-size: 12.5px; color: #5b6472; margin-bottom: 4px; } .bmRec { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .bmRec button { padding: 6px 11px; border-radius: 16px; background: #fff7e0; border-color: #f0c36d; } .bmM { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+  .bmM button { padding: 7px 0; } .bmM .bmAll { grid-column: 1 / -1; } .bmBox button.on { background: #1a73e8; border-color: #1a73e8; color: #fff; font-weight: bold; }
+  .bmWhy { width: 100%; box-sizing: border-box; margin-top: 8px; padding: 7px 8px; border: 1px solid #c9d0db; border-radius: 8px; font: inherit; }
+  .bmFoot { text-align: right; margin-top: 12px; } .bmFoot button { padding: 7px 16px; margin-left: 6px; } .bmFoot [data-ok] { background: #1a73e8; border-color: #1a73e8; color: #fff; } .bmFoot [data-ok]:disabled { background: #a9b4c4; border-color: #a9b4c4; }
+  .bmTop { display: flex; flex-wrap: wrap; gap: 4px 16px; padding-bottom: 6px; border-bottom: 1px solid #e3e7ee; } .bmList { overflow: auto; min-height: 60px; }
+  .bmRow { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 1px solid #eef1f5; } .bmRow label { flex: 1; min-width: 0; display: flex; gap: 8px; align-items: center; } .bmRow label b, .bmRow label small { display: block; } .bmRow small { color: #5b6472; } .bmRow > button { padding: 5px 10px; }
+  .shotMemo.mus { max-width: 240px; }""")
+# 카카오에만 있는 것을 고치면 이 판 번호를 올림 (구글 앱의 판이 더 새것이면 그것을 씀)
+K_VER, K_BUILD = '2027-01-02a', '270102_1518'
+m = re.search(r"const APP_BUILD = '(\d+_\d+)'", s); assert m
+if K_BUILD > m.group(1):
+    s = s.replace(m.group(0), f"const APP_BUILD = '{K_BUILD}'", 1)
+    s, k = re.subn(r"const APP_VER = '[^']*'", f"const APP_VER = '{K_VER}'", s); assert k == 1
+
 # ---------- 5. 카카오 전용 함수로 바꾸기 ----------
 for fn in ['memoLabel', 'pxToLL', 'step', 'doSearch', 'capGroupNow']:
     remove_fn(fn)
 kover = open(os.path.join(HERE, 'kover.js'), encoding='utf-8').read()
 kshim = open(os.path.join(HERE, 'kshim.js'), encoding='utf-8').read()
 i = s.rindex('</script>')
-s = s[:i] + kover + '\n' + s[i:]
+kmonth = open(os.path.join(HERE, 'kmonth.js'), encoding='utf-8').read()
+s = s[:i] + kover + '\n' + kmonth + '\n' + s[i:]
 R('<script>', '<script>\n' + kshim + '\n</script>\n<script>')
 
 # ---------- 6. 글자: 스트리트뷰 → 로드뷰, 구글 → 카카오 ----------

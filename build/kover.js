@@ -10,8 +10,9 @@ function capGroupNow(lat, lng) {
 const sidoFromAddr = a => { const parts = String(a || '').split(',').map(x => x.trim()).filter(x => x && x !== '대한민국'); return parts.length ? parts[0].split(/\s+/)[0] : ''; };
 function capGroupOfK(sh) { return fsSafe(sh.grp || sidoFromAddr(sh.addr) || '시도 미정'); }
 // 지도 위 HTML 이름표(📷 오른쪽 메모)
-function memoLabel(lat, lng, text, onClick, note, cls) {
-  const el = document.createElement('div'); el.className = 'shotMemo kmemo' + (cls ? ' ' + cls : ''); el.textContent = text; el.title = text;
+function memoLabel(lat, lng, text, onClick, note, cls, bm) {   // bm = 🗓 좋은 달 글 (이름이 길어도 잘리지 않게 따로)
+  const el = document.createElement('div'); el.className = 'shotMemo kmemo' + (cls ? ' ' + cls : ''); el.textContent = text; el.title = text + (bm ? ' · 좋은 달 ' + bm : '');
+  if (bm) { el.classList.add('bm'); el.textContent = ''; const a = document.createElement('span'), b = document.createElement('i'); a.textContent = text; b.textContent = bm; el.append(a, b); }
   el.addEventListener('click', e => { e.stopPropagation(); onClick(); }); el.addEventListener('mousedown', e => e.stopPropagation());
   const ov = new kakao.maps.CustomOverlay({ content: el, position: new kakao.maps.LatLng(lat, lng), xAnchor: 0, yAnchor: 0.5, zIndex: 41, clickable: true });
   ov.setMap(map && map._k);
@@ -102,6 +103,7 @@ function doSearch() {
   const S = kakao.maps.services, places = new S.Places();
   places.keywordSearch(q, (res, status) => {
     if (status === S.Status.OK && res.length) {
+      res.forEach(bmNote);
       const list = res.map(r => ({ lat: +r.y, lng: +r.x, name: r.place_name, label: `${r.place_name} · ${r.road_address_name || r.address_name}` }));
       if (list.length === 1) goTo(list[0].lat, list[0].lng, list[0].name); else showResults(list);
       return;

@@ -276,6 +276,20 @@
   .shotMemo { position: absolute; transform: translateY(-50%); cursor: pointer; color: #1d2433; font: bold 12px/1.4 sans-serif; max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 3px 8px; border-radius: 12px;
               background: none; border: 0; box-shadow: none;
               text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 4px #fff, 1px 1px 0 #fff, -1px -1px 0 #fff, 1px -1px 0 #fff, -1px 1px 0 #fff; }   /* 바탕 없이 글씨에 흰 후광 (지형이 덜 가려짐) */
+  .shotMemo.bm { display: flex; max-width: 250px; } .shotMemo.bm > span { overflow: hidden; text-overflow: ellipsis; } .shotMemo.bm > i { flex: none; font-style: normal; margin-left: 5px; color: #b3261e; }
+  #bmRow { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; } #bmRow button, #bmRow select { font: inherit; font-size: 13px; color: #1d2433; padding: 6px 10px; border: 1px solid #c9d0db; border-radius: 8px; background: #fff; cursor: pointer; } #bmRow button.on, #bmRow select.on { background: #1a73e8; border-color: #1a73e8; color: #fff; }
+  .bmDlg { position: fixed; inset: 0; z-index: 100000; background: rgba(0,0,0,.35); display: flex; align-items: flex-start; justify-content: center; padding-top: 7vh; }
+  .bmCard { background: #fff; color: #222; border-radius: 12px; padding: 16px 18px; width: min(440px,94vw); box-sizing: border-box; max-height: 86vh; overflow: auto; box-shadow: 0 8px 30px rgba(0,0,0,.35); font: 14px/1.5 'Malgun Gothic',sans-serif; }
+  .bmCard.bmWide { width: min(520px,94vw); display: flex; flex-direction: column; }
+  .bmHint { color: #5b6472; font-size: 12.5px; margin: 3px 0 10px; }
+  .bmBox { margin: 3px 0 9px; } .bmBox button, .bmFoot button, .bmRow > button { font: inherit; color: #222; cursor: pointer; border: 1px solid #c9d0db; background: #fff; border-radius: 8px; }
+  .bmFrom { font-size: 12.5px; color: #5b6472; margin-bottom: 4px; } .bmRec { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
+  .bmRec button { padding: 6px 11px; border-radius: 16px; background: #fff7e0; border-color: #f0c36d; } .bmM { display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px; }
+  .bmM button { padding: 7px 0; } .bmM .bmAll { grid-column: 1 / -1; } .bmBox button.on { background: #1a73e8; border-color: #1a73e8; color: #fff; font-weight: bold; }
+  .bmWhy { width: 100%; box-sizing: border-box; margin-top: 8px; padding: 7px 8px; border: 1px solid #c9d0db; border-radius: 8px; font: inherit; }
+  .bmFoot { text-align: right; margin-top: 12px; } .bmFoot button { padding: 7px 16px; margin-left: 6px; } .bmFoot [data-ok] { background: #1a73e8; border-color: #1a73e8; color: #fff; } .bmFoot [data-ok]:disabled { background: #a9b4c4; border-color: #a9b4c4; }
+  .bmTop { display: flex; flex-wrap: wrap; gap: 4px 16px; padding-bottom: 6px; border-bottom: 1px solid #e3e7ee; } .bmList { overflow: auto; min-height: 60px; }
+  .bmRow { display: flex; align-items: center; gap: 8px; padding: 7px 0; border-bottom: 1px solid #eef1f5; } .bmRow label { flex: 1; min-width: 0; display: flex; gap: 8px; align-items: center; } .bmRow label b, .bmRow label small { display: block; } .bmRow small { color: #5b6472; } .bmRow > button { padding: 5px 10px; }
   .shotMemo.mus { max-width: 240px; }   /* 🎵 곡 이름 · 작곡가까지 보이게 */
   .shotMemo:hover { color: #1a73e8; }
   body.lblBox .shotMemo { background: rgba(255,255,255,.95); border: 1px solid #1a73e8; box-shadow: 0 1px 4px rgba(0,0,0,.3); text-shadow: none; }   /* ⬜ 흰 바탕 이름표 */
@@ -411,6 +425,7 @@
         <label><input type="checkbox" id="oBike"> 🚲 자전거 길 보기</label>
       </div>
       <div class="row" id="rCtyRow"><label for="rCty" title="고른 지자체(시도_시군구) 안의 선·📷·영상 점만 지도에 보이고, 지도는 그 지역에 맞춰 크게 보입니다 (레이어 파일은 그대로)">🏙 지역</label> <select id="rCty"><option value="">모든 나라</option></select> <select id="rTag" title="고른 태그가 붙은 영상 점만 지도에 보입니다 (모든 레이어에서)" style="display:none"><option value="">🏷 모든 태그</option></select><span id="curLayer" title="지금 기록·그리기·캡처가 들어가는 레이어 (누르면 레이어 목록 열기·닫기)"></span></div>
+      <div class="row" id="bmRow"><button id="bmNow" title="좋은 달에 이번 달이 들어 있는 곳만 지도에 보입니다 (한 번 더 누르면 모두)"></button><select id="bmSel" title="다른 달에 좋은 곳 보기" aria-label="다른 달에 좋은 곳 보기"></select><button id="bmBulk" title="이미 저장한 곳의 좋은 달을 추천 목록으로 보고, 체크한 것만 넣습니다">💡 저장한 곳 달 추천</button></div>
       <div id="edgeWarn" hidden>⚠ 지금 <b>엣지(Edge)</b>에서 열려 있습니다. 기록·사진 정보는 브라우저마다 따로 저장돼서, 평소 쓰시는 <b>크롬</b>의 기록은 여기 없습니다. 크롬에서 여세요. <button id="edgeX">닫기</button></div>
       <div id="verLine" title="앱 판(버전). 고칠 때마다 바뀝니다 — 새로 고친 뒤 이 글자가 바뀌었으면 새 판입니다"></div>
       <div id="quotaLine" hidden title="카카오 지도 하루 한도(Map loads per day). 이 브라우저에서 앱·영상 창을 연 횟수만 셉니다 — 다른 기기·브라우저에서 연 것은 안 셉니다"></div>
@@ -1306,8 +1321,8 @@ window.initApp = async function () {
 };
 
 // ---------- 🪟 지도 따로 띄우기 (듀얼 모니터): 지도를 새 창으로 → 다른 모니터로 끌어 놓기. 두 창은 서로 위치를 주고받음 ----------
-const APP_VER = '2026-12-27c';
-const APP_BUILD = '261227_1050';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
+const APP_VER = '2027-01-02a';
+const APP_BUILD = '270102_1518';   // 화면 표시용: 고친 날짜(년월일)_시각(시분, 한국 시간) — 고칠 때마다 바꿈
 const VER_TXT = () => APP_BUILD;   // 고칠 때마다 바꿈: 지도 창이 늘 본 창과 같은 판으로 열리게
 const FLOAT = new URLSearchParams(BOOT_Q).get('float') === 'map';
 const FCH = 'BroadcastChannel' in window ? new BroadcastChannel('kvt-float') : null;
@@ -1448,12 +1463,12 @@ async function initFloat() {
     shots = (await DB.getSetting('shots').catch(() => null)) || [];
     shots.forEach((sh, i) => {
       if (isVid(sh)) return;
-      const L = layers.length ? shotLayer(sh) : null; if (L && !L.visible) return;
+      const L = layers.length ? shotLayer(sh) : null; if (L && !L.visible && !bmF()) return; if (!bmPass(sh)) return;
       const go = () => fsend({ t: 'goShot', i });
       const m = new google.maps.Marker({ map, position: { lat: sh.lat, lng: sh.lng }, title: sh.memo || sh.when, label: { text: '📷', fontSize: '15px' }, zIndex: 900,
         icon: { path: google.maps.SymbolPath.CIRCLE, scale: 11, fillColor: '#fff', fillOpacity: 0.95, strokeColor: L ? L.color : '#1a73e8', strokeWeight: 2 } });
       m.addListener('click', go); fm.push(m);
-      if (sh.memo) fm.push(memoLabel(sh.lat, sh.lng, sh.memo, go, sh.note));
+      if (sh.memo) fm.push(memoLabel(sh.lat, sh.lng, sh.memo, go, sh.note, '', bmLbl(sh)));
     });
     drawVids(); if (vidNow && $('vidCard').style.display !== 'none') { const v = shots.find(x => isVid(x) && x.lat === vidNow.lat && x.lng === vidNow.lng); if (v) { vidNow = v; openVidCard(v, true); } }
   };
@@ -1842,8 +1857,10 @@ async function wantPlace(lat, lng, name) {
   const d = new Date(), when = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
   const capL = layerOf(activeLayer) || layers[0], country = countryAt(lat, lng) || '';
   const rec = { lat: +lat, lng: +lng, when, addr: country, memo, file: '', page: null, pano: null, heading: 0, pitch: 0, inFolder: false, want: true, fav: true, layer: capL.id, dev: DEV };
+  const bm = await bmAsk(memo, lat, lng); if (!bm) { toast('저장하지 않았습니다'); return; }
+  bmSet(rec, bm); if (!bmPass(rec)) bmFilter('', true);
   shots.push(rec); await saveShots(); markLayer(capL.id);
-  toast(`★ '${memo}' 을(를) '${capL.name}' 레이어의 📌 가고 싶은 곳에 넣었습니다 · 앨범에서 ★로 보이고, 📷 PC로 채우기를 누르면 로드뷰 사진도 생깁니다`);
+  toast(`★ '${memo}' (${bmLbl(rec)}) 을(를) '${capL.name}' 레이어의 📌 가고 싶은 곳에 넣었습니다 · 앨범에서 ★로 보이고, 📷 PC로 채우기를 누르면 로드뷰 사진도 생깁니다`);
 }
 // ---------- 🗺 지도 하루 한도 (이 브라우저에서 지도를 불러온 횟수) ----------
 const MAP_LIMIT = () => +(lsGet('kvt_mapLimit') || 150);
@@ -1982,7 +1999,7 @@ function drawVids() {
   if (!map || typeof google === 'undefined') return;
   vidMk.forEach(m => m.setMap(null)); vidMk = [];
   const z = map.getZoom ? map.getZoom() : 15;
-  const tf = tagF(); const vs = shots.filter(sh => isVid(sh)).filter(sh => { const L = layers.length ? shotLayer(sh) : null; if (ctyF() && areaOf(sh.lat, sh.lng) !== ctyF()) return false; if (tf) return tagsOf(sh).includes(tf); return !(L && !L.visible); });
+  const tf = tagF(); const vs = shots.filter(sh => isVid(sh)).filter(sh => { const L = layers.length ? shotLayer(sh) : null; if (ctyF() && areaOf(sh.lat, sh.lng) !== ctyF()) return false; if (!bmPass(sh)) return false; if (tf) return tagsOf(sh).includes(tf); return !!bmF() || !(L && !L.visible); });
   try { fillTagSel(); } catch (e) {}
   if (z >= 13) {
     vs.slice(0, 600).forEach(sh => {
@@ -1992,7 +2009,7 @@ function drawVids() {
       if (rad) vidMk.push(new google.maps.Circle({ map, center: { lat: sh.lat, lng: sh.lng }, radius: rad, strokeColor: '#1971c2', strokeOpacity: 0.55, strokeWeight: 1.5, fillColor: '#1971c2', fillOpacity: 0.07, clickable: false, zIndex: 5 }));
       if (mv) { m.addListener('dragend', e => vidMvSet(e.latLng.lat(), e.latLng.lng())); vidMk.push(new google.maps.Circle({ map, center: { lat: sh.lat, lng: sh.lng }, radius: 6, strokeColor: '#1a73e8', strokeOpacity: 1, strokeWeight: 3, fillOpacity: 0, clickable: false, zIndex: 1999 })); }
       m.addListener('click', () => { if (vidMoving) return; openVidCard(sh); }); vidMk.push(m);
-      if (z >= 15 && sh.memo) vidMk.push(memoLabel(sh.lat, sh.lng, nm, () => openVidCard(sh), sh.note, mus ? 'mus' : ''));
+      if (z >= 15 && sh.memo) vidMk.push(memoLabel(sh.lat, sh.lng, nm, () => openVidCard(sh), sh.note, mus ? 'mus' : '', bmLbl(sh)));
     });
   } else {   // 묶기: 화면 약 70px 칸마다 하나
     const cell = 360 / Math.pow(2, z) * 70 / 256, g = new Map();
@@ -2039,7 +2056,7 @@ function openVidCard(sh, keepPlayer) {
       cs.forEach(n => { const t = COMP_TAG + n; chip('🎼 ' + n, '이 작곡가의 점만 지도에 보기 (다시 누르면 모두 · 고치기는 ✏️)', tagF() === t, () => { setTagFilter(tagF() === t ? '' : t); openVidCard(sh, true); }); });
       if (!cs.length) chip('🎼 작곡가 적기', '이 곡의 작곡가 이름 넣기', false, async () => { const v = prompt('작곡가 이름 (여러 명이면 쉼표로)', ''); if (!v || !v.trim()) return; setComps(sh, v); await vidSave(sh); openVidCard(sh, true); });
     }
-    const ts = tagsOf(sh).filter(t => t !== STORY_TAG && !(mus && t.startsWith(COMP_TAG))); if (sh.city) { const s0 = document.createElement('span'); s0.textContent = '📍 ' + sh.city; s0.style.cssText = 'font-size:12px;color:#555;padding:1px 6px'; tg.appendChild(s0); } ts.forEach(t => { const b = document.createElement('button'); b.textContent = '#' + t; b.title = '이 태그가 붙은 점만 지도에 보기'; b.style.cssText = `font-size:12px;padding:1px 8px;border-radius:12px;border:1px solid ${tagF() === t ? '#1a73e8' : '#c9d0db'};background:${tagF() === t ? '#e8f0fe' : '#fff'};cursor:pointer`; b.onclick = () => { setTagFilter(tagF() === t ? '' : t); openVidCard(sh, true); }; tg.appendChild(b); }); tg.style.display = 'flex'; }
+    const ts = tagsOf(sh).filter(t => t !== STORY_TAG && !(mus && t.startsWith(COMP_TAG))); if (sh.city) { const s0 = document.createElement('span'); s0.textContent = '📍 ' + sh.city; s0.style.cssText = 'font-size:12px;color:#555;padding:1px 6px'; tg.appendChild(s0); } ts.forEach(t => { const b = document.createElement('button'); b.textContent = tagTxt(t); b.title = '이 태그가 붙은 점만 지도에 보기'; b.style.cssText = `font-size:12px;padding:1px 8px;border-radius:12px;border:1px solid ${tagF() === t ? '#1a73e8' : '#c9d0db'};background:${tagF() === t ? '#e8f0fe' : '#fff'};cursor:pointer`; b.onclick = () => { setTagFilter(tagF() === t ? '' : t); openVidCard(sh, true); }; tg.appendChild(b); }); tg.style.display = 'flex'; }
   const box = c.querySelector('.vcList'); box.innerHTML = '';
   const all = vidSorted(sh), list = vidShowAll ? all : all.slice(0, 5);
   if (!all.length) box.innerHTML = '<div class="vcEmpty">아직 링크가 없습니다 · 아래에 유튜브나 블로그 주소를 붙여 넣으세요</div>';
@@ -2101,22 +2118,24 @@ function pointEditForm(sh) {
     <div>🎼 작곡가 <small style="color:#888">(여러 명이면 쉼표로)</small></div><input data-k="comp" list="compList" style="${I}" value="${esc(compStr(sh))}">${compList()}` : ''}
     <div>설명 <small style="color:#888">(🔊 소리 설명에도 쓰임)</small> <button type="button" data-sg style="font-size:12px;padding:2px 8px;background:#fff7e0;border:1px solid #f0c36d;border-radius:8px">💡 추천</button></div><textarea data-k="note" rows="4" style="${I};resize:vertical">${esc(sh.note || '')}</textarea>
     ${vid ? `<div>종류 <label style="margin-left:8px"><input type="checkbox" data-k="story"${isStory(sh) ? ' checked' : ''}> <b style="color:#1971c2">◆ 주변 이야기 점</b></label> <small style="color:#888">(이 근처의 문화·에피소드)</small> 범위 <select data-k="rad" style="padding:3px 6px;border:1px solid #c9d0db;border-radius:8px;font:inherit">${[0, 200, 500, 1000, 3000, 10000].map(r => `<option value="${r}"${storyRad(sh) === r ? ' selected' : ''}>${r ? fmtDist(r) : '원 없이'}</option>`).join('')}</select></div>` : ''}
-    <div>태그 <small style="color:#888">(쉼표로 여러 개)</small></div><input data-k="tags" style="${I}" value="${esc(tagsOf(sh).filter(t => t !== STORY_TAG && !/^범위\s*\d/.test(t) && !(mus && t.startsWith(COMP_TAG))).join(', '))}">
+    <div>태그 <small style="color:#888">(쉼표로 여러 개)</small></div><input data-k="tags" style="${I}" value="${esc(tagsOf(sh).filter(t => t !== STORY_TAG && !/^범위\s*\d/.test(t) && !isBmTag(t) && !(mus && t.startsWith(COMP_TAG))).join(', '))}">
+    <div>🗓 좋은 달 <small style="color:#888">(추천을 누르거나 달을 직접 고르세요)</small></div><div data-bm></div>
     <div>도시</div><input data-k="city" style="${I}" value="${esc(sh.city || '')}">
     <div>레이어${vid ? '' : ' <small style="color:#888">(캡처는 사진 폴더와 묶여 있어 여기서는 못 옮깁니다)</small>'}</div><select data-k="layer" style="${I}"${vid ? '' : ' disabled'}>${lopts}</select>
     ${vid ? `<div style="font-size:12px;color:#667085;margin:-4px 0 6px">영상 주소(링크)는 카드 아래 칸에서 넣고, 🗑·⭐·⏱로 고칩니다 · 지금 ${sh.vlinks.length}개</div>` : ''}
     <div style="text-align:right;margin-top:4px"><button data-no style="padding:6px 14px;margin-right:6px">취소</button><button data-ok style="padding:6px 18px;background:${vid ? '#c62828' : '#1a73e8'};color:#fff;border:0;border-radius:8px">저장</button></div></div>`;
   document.body.appendChild(bg);
   const q = k => bg.querySelector(`[data-k="${k}"]`);
+  const bmE = bmBox(bg.querySelector('[data-bm]'), bmRecs(sh.memo, sh.lat, sh.lng, null), bmOf(sh), false); bmFind(sh.memo, sh.lat, sh.lng).then(i => { if (i && bg.isConnected) bmE.setRec(bmRecs(sh.memo, sh.lat, sh.lng, i)); });
   bg.querySelector('[data-sg]').onclick = async e => { const b = e.target; b.disabled = true; b.textContent = '찾는 중…'; const r = await suggestPointNote(cleanName(q('name').value) || sh.memo || '', +sh.lat, +sh.lng).catch(() => ''); b.disabled = false; b.textContent = '💡 추천'; if (r) q('note').value = (q('note').value.trim() ? q('note').value.trim() + '\n' : '') + r; else toast('💡 추천할 설명을 찾지 못했습니다'); };
   bg.querySelectorAll('input,textarea,select').forEach(el => el.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') bg.remove(); if (e.key === 'Enter' && el.tagName === 'INPUT') { e.preventDefault(); save(); } }));
   bg.querySelector('[data-no]').onclick = () => bg.remove();
   bg.onclick = e => { if (e.target === bg) bg.remove(); };
   async function save() {
-    const name = cleanName(q('name').value), note = q('note').value.trim(), tags = q('tags').value.split(/[,，#\n]+/), city = q('city').value.trim(), lid = q('layer').value, comp = mus ? q('comp').value : '';
+    const name = cleanName(q('name').value), note = q('note').value.trim(), tags = q('tags').value.split(/[,，#\n]+/), city = q('city').value.trim(), lid = q('layer').value, comp = mus ? q('comp').value : '', bm = bmE.get();
     bg.remove();
     if (note) sh.note = note; else delete sh.note;
-    setTags(sh, tags); if (mus) setComps(sh, comp);
+    setTags(sh, tags); if (mus) setComps(sh, comp); bmSet(sh, bm);
     if (vid) setStory(sh, q('story').checked, +q('rad').value || 0);
     if (city) sh.city = city; else delete sh.city;
     if (vid) {
@@ -2711,19 +2730,19 @@ function setMapNote(on) {
 }
 function addShotMarker(sh) {
   if (isVid(sh)) return;   // ▶ 영상 점은 drawVids 에서
-  const SL = layers.length ? shotLayer(sh) : null; if (SL && !SL.visible) return;   // 레이어를 숨기면 그 레이어의 📷도 숨김
+  const SL = layers.length ? shotLayer(sh) : null; if (SL && !SL.visible && !bmF()) return; if (!bmPass(sh)) return;   // 레이어를 숨기면 그 레이어의 📷도 숨김 (🗓 달로 거를 때는 모든 레이어)
   if (ctyF() && areaOf(sh.lat, sh.lng) !== ctyF()) return;   // 🌍 나라별 보기
   const m = new google.maps.Marker({ map, position: { lat: sh.lat, lng: sh.lng }, label: { text: '📷', fontSize: '16px' },
     icon: { path: google.maps.SymbolPath.CIRCLE, scale: 11, fillColor: '#fff', fillOpacity: 0.95, strokeColor: SL ? SL.color : '#1a73e8', strokeWeight: 2 }, zIndex: 900 });
   if (sh.memo) {   // 📷 오른쪽에 메모 이름표
-    const lb = memoLabel(sh.lat, sh.lng, sh.memo, () => google.maps.event.trigger(m, 'click'), sh.note);
+    const lb = memoLabel(sh.lat, sh.lng, sh.memo, () => google.maps.event.trigger(m, 'click'), sh.note, '', bmLbl(sh));
     shotMarkers.push(lb);
   }
   m.addListener('click', () => {
     if (!infoWin) infoWin = new google.maps.InfoWindow();
     const box = document.createElement('div');
     box.style.cssText = 'font:13px/1.5 sans-serif;max-width:240px';
-    box.innerHTML = `<b>📷 ${esc(sh.memo || sh.when)}</b>${sh.memo ? ' · ' + esc(sh.when) : ''}<br>${sh.addr ? esc(sh.addr) + (sh.city ? ' · 📍 ' + esc(sh.city) : '') + '<br>' : ''}${sh.note ? `<div style="white-space:pre-wrap;color:#333;margin:3px 0">${esc(sh.note)}</div>` : ''}${tagsOf(sh).length ? `<div style="color:#1a73e8">${tagsOf(sh).map(t => '#' + esc(t)).join(' ')}</div>` : ''}<small>${sh.lat.toFixed(6)}, ${sh.lng.toFixed(6)}</small><br><small>${sh.phone ? '📱 폰에서 기록 (사진은 폰 갤러리)' : esc(sh.file)}</small><br>`;
+    box.innerHTML = `<b>📷 ${esc(sh.memo || sh.when)}</b>${sh.memo ? ' · ' + esc(sh.when) : ''}<br>${sh.addr ? esc(sh.addr) + (sh.city ? ' · 📍 ' + esc(sh.city) : '') + '<br>' : ''}${sh.note ? `<div style="white-space:pre-wrap;color:#333;margin:3px 0">${esc(sh.note)}</div>` : ''}${tagsOf(sh).length ? `<div style="color:#1a73e8">${tagsOf(sh).map(t => esc(tagTxt(t))).join(' ')}</div>` : ''}<small>${sh.lat.toFixed(6)}, ${sh.lng.toFixed(6)}</small><br><small>${sh.phone ? '📱 폰에서 기록 (사진은 폰 갤러리)' : esc(sh.file)}</small><br>`;
     const ed = document.createElement('a'); ed.href = '#'; ed.textContent = '✏️ 정보 고치기'; ed.style.marginRight = '10px';
     ed.onclick = ev => { ev.preventDefault(); pointEditForm(sh); };
     box.appendChild(ed);
@@ -3174,7 +3193,7 @@ async function writePhotoPage(dir, name, sh) {
 <style>body{margin:0;background:#111;color:#eee;font:14px/1.5 "Malgun Gothic",sans-serif;text-align:center}
 img{max-width:100%;max-height:86vh;display:block;margin:0 auto;cursor:pointer} p{margin:10px} a{color:#8ab4f8}</style></head><body>
 <a href="${esc(g)}" title="카카오맵 로드뷰에서 이 장면 열기"><img src="${esc(encodeURIComponent(sh.file))}" alt="${esc(sh.file)}"></a>
-${sh.note ? `<p style="white-space:pre-wrap;max-width:900px;margin:10px auto">${esc(sh.note)}</p>` : ''}${(sh.city || sh.tags) ? `<p style="color:#8ab4f8">${sh.city ? '📍 ' + esc(sh.city) + ' ' : ''}${tagsOf(sh).map(t => '#' + esc(t)).join(' ')}</p>` : ''}<p>${sh.memo ? '📝 <b>' + esc(sh.memo) + '</b> · ' : ''}<b>${esc(sh.addr || '')}</b> 📍 ${sh.lat.toFixed(6)}, ${sh.lng.toFixed(6)} · ${esc(sh.when)}<br>
+${sh.note ? `<p style="white-space:pre-wrap;max-width:900px;margin:10px auto">${esc(sh.note)}</p>` : ''}${(sh.city || sh.tags) ? `<p style="color:#8ab4f8">${sh.city ? '📍 ' + esc(sh.city) + ' ' : ''}${tagsOf(sh).map(t => esc(tagTxt(t))).join(' ')}</p>` : ''}<p>${sh.memo ? '📝 <b>' + esc(sh.memo) + '</b> · ' : ''}<b>${esc(sh.addr || '')}</b> 📍 ${sh.lat.toFixed(6)}, ${sh.lng.toFixed(6)} · ${esc(sh.when)}<br>
 사진을 누르면 카카오맵에서 이 장면이 열립니다 · <a href="${esc(g)}">카카오맵에서 열기 ↗</a> · <a href="${esc(myViewerUrl(sh, 2))}">카카오뷰서광풍앱에서 열기</a> · <a href="${esc(webViewerUrl(sh))}">🌐 인터넷 앱에서 열기</a> · <a href="${esc(editUrl(sh, 2))}">✏️ 메모 고치기</a> · <a href="${esc(editUrl(sh, 2, 'del'))}" style="color:#c92a2a">🗑 지우기</a></p>
 </body></html>`;
   const fh = await dir.getFileHandle(name, { create: true });
@@ -3492,7 +3511,7 @@ async function writeAlbum(dir, src0, isRoot, title, fname) {
   <figure data-i="${i}" data-key="${esc(sh.file && (sh.inFolder !== false) ? (sh.dir ? sh.dir + '/' : '') + sh.file : 'p:' + (+sh.lat).toFixed(6) + ',' + (+sh.lng).toFixed(6))}" data-alt="${'p:' + (+sh.lat).toFixed(6) + ',' + (+sh.lng).toFixed(6)}" data-memo="${esc(sh.memo || '')}" data-addr="${esc(sh.addr || '')}" data-when="${esc(sh.when || '')}" data-g="${esc(gmapsPanoUrl(sh))}" data-lat="${(+sh.lat).toFixed(6)}" data-lng="${(+sh.lng).toFixed(6)}" data-appfav="${sh.fav ? 1 : 0}">
     <label class="pk" title="여러 장 고르기"><input type="checkbox" class="pick"></label>
     ${sh.phone || !sh.file || sh.inFolder === false ? `<a class="nophoto" href="${esc(gmapsPanoUrl(sh))}" target="_blank">${sh.want ? '📌 가고 싶은 곳<br><small>아직 사진 없음 · 앱의 「📷 PC로 채우기」로 로드뷰 사진을 만들 수 있습니다</small>' : '📱 폰에서 기록한 장소<br><small>사진은 폰 갤러리에 있습니다</small>'}</a>` : `<a href="${esc(gmapsPanoUrl(sh))}" target="_blank" title="카카오맵 로드뷰에서 이 장면 열기"><img src="${esc(srcOf(sh))}" loading="lazy" alt="${esc(sh.file)}"></a>`}
-    <figcaption><span class="favb" hidden>★ 즐겨찾기</span> ${sh.memo ? '📝 <b>' + esc(sh.memo) + '</b>' : ''}${sh.note ? `<br><span style="white-space:pre-wrap">${esc(sh.note)}</span>` : ''}${(sh.city || sh.tags) ? `<br><span style="color:#1a73e8">${sh.city ? '📍 ' + esc(sh.city) + ' ' : ''}${tagsOf(sh).map(t => '#' + esc(t)).join(' ')}</span>` : ''}<br><b>${esc(sh.addr || sh.when)}</b>${sh.addr ? ' · ' + esc(sh.when) : ''}<br>
+    <figcaption><span class="favb" hidden>★ 즐겨찾기</span> ${sh.memo ? '📝 <b>' + esc(sh.memo) + '</b>' : ''}${sh.note ? `<br><span style="white-space:pre-wrap">${esc(sh.note)}</span>` : ''}${(sh.city || sh.tags) ? `<br><span style="color:#1a73e8">${sh.city ? '📍 ' + esc(sh.city) + ' ' : ''}${tagsOf(sh).map(t => esc(tagTxt(t))).join(' ')}</span>` : ''}<br><b>${esc(sh.addr || sh.when)}</b>${sh.addr ? ' · ' + esc(sh.when) : ''}<br>
       📍 ${sh.lat.toFixed(6)}, ${sh.lng.toFixed(6)}<br>
       <a href="${esc(gmapsPanoUrl(sh))}" target="_blank">카카오맵에서 열기 ↗</a> ·
       <a href="${esc(myViewerUrl(sh, up))}">카카오뷰서광풍앱에서 열기</a> · <a href="${esc(webViewerUrl(sh))}">🌐 인터넷 앱</a><br>
@@ -7009,8 +7028,9 @@ function capGroupNow(lat, lng) {
 const sidoFromAddr = a => { const parts = String(a || '').split(',').map(x => x.trim()).filter(x => x && x !== '대한민국'); return parts.length ? parts[0].split(/\s+/)[0] : ''; };
 function capGroupOfK(sh) { return fsSafe(sh.grp || sidoFromAddr(sh.addr) || '시도 미정'); }
 // 지도 위 HTML 이름표(📷 오른쪽 메모)
-function memoLabel(lat, lng, text, onClick, note, cls) {
-  const el = document.createElement('div'); el.className = 'shotMemo kmemo' + (cls ? ' ' + cls : ''); el.textContent = text; el.title = text;
+function memoLabel(lat, lng, text, onClick, note, cls, bm) {   // bm = 🗓 좋은 달 글 (이름이 길어도 잘리지 않게 따로)
+  const el = document.createElement('div'); el.className = 'shotMemo kmemo' + (cls ? ' ' + cls : ''); el.textContent = text; el.title = text + (bm ? ' · 좋은 달 ' + bm : '');
+  if (bm) { el.classList.add('bm'); el.textContent = ''; const a = document.createElement('span'), b = document.createElement('i'); a.textContent = text; b.textContent = bm; el.append(a, b); }
   el.addEventListener('click', e => { e.stopPropagation(); onClick(); }); el.addEventListener('mousedown', e => e.stopPropagation());
   const ov = new kakao.maps.CustomOverlay({ content: el, position: new kakao.maps.LatLng(lat, lng), xAnchor: 0, yAnchor: 0.5, zIndex: 41, clickable: true });
   ov.setMap(map && map._k);
@@ -7101,6 +7121,7 @@ function doSearch() {
   const S = kakao.maps.services, places = new S.Places();
   places.keywordSearch(q, (res, status) => {
     if (status === S.Status.OK && res.length) {
+      res.forEach(bmNote);
       const list = res.map(r => ({ lat: +r.y, lng: +r.x, name: r.place_name, label: `${r.place_name} · ${r.road_address_name || r.address_name}` }));
       if (list.length === 1) goTo(list[0].lat, list[0].lng, list[0].name); else showResults(list);
       return;
@@ -7227,6 +7248,297 @@ function areaOfK(lat, lng) {
   if (!rgnWait.has(k)) { rgnWait.add(k); rgnQ.push(k); setTimeout(rgnPump, 0); }
   return '지역 확인 중';
 }
+
+
+// =====================================================================
+// 🗓 좋은 달 (카카오 앱 전용): 가고 싶은 곳을 넣을 때 앱이 좋은 달을 먼저 추천하고, 고르는 것은 사람이
+//   저장 = 태그 하나 '좋은달:4·5월 벚꽃' → 레이어·GitHub 맞추기·구글 표(영상·음악 점)에 그대로 실림
+//   추천 순서: ① 이름난 곳 표(BM_SPOT) ② 이름·카카오 분류의 낱말(BM_WORD) ③ 그 지역 걷기 좋은 날씨(늘 하나는 나옴)
+//   벚꽃·단풍의 지역 차이: 벚꽃 평년 개화일(서귀포 3/24 · 부산 3/28 · 전주 4/3 · 서울 4/8 · 춘천 4/11), 단풍 절정(설악 10월 하순 · 북한산 11월 초 · 내장산·한라산 11월 중순)
+// =====================================================================
+const BM_TAG = '좋은달:';
+const isBmTag = t => t.startsWith(BM_TAG);
+function bmOf(sh) {
+  const t = tagsOf(sh).find(isBmTag), m = t && /^([\d·]+)월\s*(.*)$/.exec(t.slice(BM_TAG.length)); if (!m) return null;
+  const a = [...new Set(m[1].split('·').map(Number))].filter(n => n >= 1 && n <= 12).sort((x, y) => x - y);
+  return a.length ? { m: a, why: m[2].trim() } : null;
+}
+function bmSet(sh, v) {   // v = { m: [달], why } · 비우면 지움
+  const why = v && String(v.why || '').replace(/[,，#\n]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30);
+  setTags(sh, tagsOf(sh).filter(t => !isBmTag(t)).concat(v && v.m.length ? [`${BM_TAG}${v.m.slice().sort((x, y) => x - y).join('·')}월${why ? ' ' + why : ''}`] : []));
+}
+function bmMon(a) {   // [4,5,10] → '4~5·10월' · [12,1,2] → '12~2월' · 열두 달 → '연중'
+  const S = new Set(a); if (S.size >= 12) return '연중'; if (!S.size) return '';
+  const pv = n => (n + 10) % 12 + 1, nx = n => n % 12 + 1, out = [];
+  for (let n = 1; n <= 12; n++) { if (!S.has(n) || S.has(pv(n))) continue; let e = n, k = 1; while (S.has(nx(e))) { e = nx(e); k++; } out.push(k === 1 ? `${n}` : k === 2 ? `${n}·${e}` : `${n}~${e}`); }
+  return out.join('·') + '월';
+}
+const bmIco = a => a.length >= 12 ? '🗓' : a.some(n => n >= 3 && n <= 5) ? '🌸' : a.some(n => n >= 9 && n <= 11) ? '🍁' : a.some(n => n >= 6 && n <= 8) ? '🌿' : '❄️';
+const bmLbl = sh => { const b = bmOf(sh); return b ? `${bmIco(b.m)} ${bmMon(b.m)}` : ''; };
+function tagTxt(t) { const b = isBmTag(t) && bmOf({ tags: t }); return b ? `${bmIco(b.m)} ${bmMon(b.m)}${b.why ? ' ' + b.why : ''}` : '#' + t; }
+
+// ---------- 추천 ----------
+const bmZone = (lat, lng) => lat < 34 ? 'jeju' : lat < 35.5 ? 'south' : lat > 37 && lng > 127.9 && lng < 128.85 ? 'mount' : 'mid';
+const BM_BLOOM = z => z === 'jeju' || z === 'south' ? [3, 4] : [4];
+const BM_LEAF = (z, lat) => z === 'mount' ? [10] : z === 'jeju' || lat < 35.9 ? [11] : [10, 11];
+const BM_AIR = { jeju: [4, 5, 10], south: [4, 5, 10], mid: [5, 9, 10], mount: [5, 6, 9, 10] };
+// 이름난 곳: '이름,이름=달 까닭/달 까닭' (앞의 것이 첫째 추천)
+const BM_SPOT = `설악산,한계령,흘림골,주전골,천불동=10 단풍/1·2 눈꽃
+오대산,월정사,상원사,선재길=10 단풍/1·2 눈 덮인 전나무 숲
+치악산,구룡사=10 단풍/1 눈꽃
+내장산,백양사,백암산=11 단풍
+지리산,피아골,뱀사골=10·11 단풍/5 철쭉
+바래봉=5 철쭉
+북한산,도봉산=10·11 단풍/4 진달래
+계룡산,갑사=10·11 단풍/4 벚꽃
+동학사=4 벚꽃/11 단풍
+속리산,법주사,월악산,주왕산,대둔산=10·11 단풍
+가야산,해인사=10·11 단풍
+팔공산=11 단풍/4 벚꽃
+무등산=10·11 억새·단풍/1 눈꽃
+한라산,윗세오름,영실=11 단풍/1·2 눈꽃/5·6 철쭉
+덕유산,향적봉=1·2 눈꽃/6 철쭉
+태백산=1·2 눈꽃/6 철쭉
+소백산=5·6 철쭉/1·2 눈꽃
+선자령,대관령=1·2 눈꽃/5·6 초원
+계방산=1·2 눈꽃
+황매산=5 철쭉/10 억새
+민둥산,명성산,신불산,간월재,영남알프스,천관산,오서산=10 억새
+새별오름,산굼부리,따라비오름=10·11 억새
+화왕산=10 억새/4 진달래
+영취산,고려산,비슬산,대금산=4 진달래
+제암산,일림산,초암산=5 철쭉
+마이산=4 벚꽃/10·11 단풍
+강천산,선운산,대흥사,두륜산=11 단풍
+선운사=9 꽃무릇/11 단풍/4 동백·벚꽃
+불갑사,용천사=9 꽃무릇
+화담숲,남이섬,아침고요수목원=10·11 단풍/4·5 봄꽃
+자라섬=10 가을꽃/5·6 봄꽃
+독립기념관=11 단풍
+은행나무숲,은행나무길,반계리,용문사=10·11 은행나무 단풍
+자작나무숲,자작나무 숲=10 노란 단풍/1 눈 덮인 숲
+석촌호수,여의도 윤중로,윤중로,여의서로=4 벚꽃
+진해,여좌천,경화역,쌍계사,화개장터,십리벚꽃길,온천천,낙동강벚꽃길=3·4 벚꽃
+남산타워,N서울타워=4 벚꽃/10·11 단풍
+경복궁,창덕궁,창경궁,덕수궁,창경궁,수원화성,화성행궁=4 봄꽃/10·11 단풍
+불국사=4 벚꽃/10·11 단풍
+보문호,보문단지,대릉원,월정교=4 벚꽃/10 가을 산책
+첨성대=10 핑크뮬리/4 유채·벚꽃
+동궁과월지,동궁과 월지,월지=7 연꽃·야경/4 벚꽃·야경
+광양매화마을,매화마을,홍쌍리=3 매화
+산수유마을,산동면 산수유=3 산수유
+화엄사=3 홍매화/10·11 단풍
+오동도=2·3 동백/5 섬 산책
+지심도,동백섬,카멜리아힐=1·2 동백
+가파도=4·5 청보리
+학원농장,고창청보리밭,청보리밭=4·5 청보리/9 메밀꽃
+청산도=4 유채·청보리
+가시리,녹산로=3·4 유채·벚꽃
+산방산,성산일출봉,섭지코지=3·4 유채/10 맑은 가을
+우도=4·5 유채·맑은 바다/10 맑은 가을
+휴애리,사려니숲=6 수국
+혼인지,종달리=6 수국
+태종대,태종사,장생포,저구항=6·7 수국
+외도,해금강,거제 바람의 언덕=4·5 봄꽃/10 맑은 바다
+순천만습지,순천만 습지,순천만=10·11 갈대/12·1 철새
+순천만국가정원,국가정원=4·5 봄꽃/10 가을꽃
+낙안읍성=4·5 봄꽃/10 초가 이엉과 가을
+하늘공원=10 억새
+신성리 갈대밭,신성리=10·11 갈대
+궁남지,세미원,두물머리 연꽃,회산백련지=7 연꽃
+두물머리=10 물안개·단풍/7 연꽃
+명옥헌=8 배롱나무꽃
+병산서원=8 배롱나무꽃/10·11 단풍
+소쇄원,죽녹원,담양 대나무숲=5·6 푸른 대숲/10 맑은 가을
+메타세쿼이아길,메타세쿼이아 가로수길=11 단풍/6 초록 길
+봉평,이효석=9 메밀꽃
+안반데기=7·8 고랭지 배추밭·은하수
+대관령 양떼목장,양떼목장,삼양목장,하늘목장=5·6 초원/1 설경
+보성녹차밭,대한다원,녹차밭=5 새 찻잎/8 초록 차밭
+불영계곡,무릉계곡,백담사=10 단풍/7·8 계곡 물놀이
+곰배령=5·6 야생화
+함백산,만항재=8 야생화/1·2 눈꽃
+구봉도,꽃지=9·10 해넘이
+신두리,안면도=5·6 해당화·바닷가/9·10 해넘이
+천리포수목원=4 목련
+울릉도,독도=5·6 잔잔한 뱃길/9·10 맑은 가을
+홍도,흑산도=7 원추리/5 섬 산책
+정동진,호미곶,간절곶=1 새해 해돋이/10 맑은 해돋이
+소양강=1 상고대/10 단풍
+화천 산천어,산천어축제=1 얼음낚시
+비발디파크,하이원,휘닉스파크,휘닉스 파크,용평리조트,무주리조트,알펜시아=1·2 스키
+경포호,경포대=4 벚꽃/10 가을 산책
+에버랜드=4 튤립/5·6 장미/10 가을꽃
+서울숲=4 벚꽃·튤립/10·11 단풍
+주산지=10·11 물안개·단풍
+문광저수지=10 은행나무 단풍
+임진각=5 신록/9·10 맑은 가을
+올림픽공원=10·11 단풍/4·5 봄꽃
+하회마을=4 벚꽃/10 가을 풍경
+전주한옥마을,전주 한옥마을=4·5 봄 나들이/10 맑은 가을`.split('\n').flatMap(l => { const [n, r] = l.split('='); return n.split(',').map(k => ({ k: k.replace(/\s/g, ''), r: r.split('/').map(x => { const i = x.indexOf(' '); return { m: x.slice(0, i).split('·').map(Number), why: x.slice(i + 1) }; }) })); }).sort((a, b) => b.k.length - a.k.length);   // 긴 이름부터 (대관령 양떼목장 > 대관령)
+// 낱말: [찾는 낱말, (지역, 위도) → 추천들]
+const BM_WORD = [
+  [/벚꽃|벚나무|벚꽃길/, z => [[BM_BLOOM(z), '벚꽃']]], [/겹벚/, () => [[[4], '겹벚꽃']]],
+  [/매화(?!동|역)|매실마을/, () => [[[3], '매화']]], [/산수유/, () => [[[3], '산수유']]], [/목련/, () => [[[4], '목련']]],
+  [/진달래/, () => [[[4], '진달래']]], [/철쭉/, () => [[[5], '철쭉']]], [/유채/, z => [[z === 'jeju' ? [3, 4] : [4], '유채꽃']]],
+  [/튤립/, () => [[[4], '튤립']]], [/청보리|보리밭/, () => [[[4, 5], '청보리']]], [/장미(?!동|역)/, () => [[[5, 6], '장미']]], [/양귀비/, () => [[[5, 6], '양귀비']]],
+  [/라벤더/, () => [[[6], '라벤더']]], [/수국(?!사)/, z => [[z === 'jeju' ? [6] : [6, 7], '수국']]], [/연꽃|백련지|연꽃단지/, () => [[[7, 8], '연꽃']]],
+  [/해바라기/, () => [[[7, 8, 9], '해바라기']]], [/배롱/, () => [[[8], '배롱나무꽃']]], [/메밀(꽃|밭)/, () => [[[9], '메밀꽃']]], [/꽃무릇|상사화/, () => [[[9], '꽃무릇']]],
+  [/코스모스/, () => [[[9, 10], '코스모스']]], [/구절초/, () => [[[10], '구절초']]], [/핑크뮬리/, () => [[[10], '핑크뮬리']]], [/국화(?!도)/, () => [[[10, 11], '국화']]],
+  [/억새/, () => [[[10], '억새']]], [/갈대/, () => [[[10, 11], '갈대']]], [/은행나무/, () => [[[10, 11], '은행나무 단풍']]], [/단풍/, (z, la) => [[BM_LEAF(z, la), '단풍']]],
+  [/동백(?!동|역)/, z => [[z === 'jeju' ? [12, 1, 2] : [1, 2, 3], '동백']]],
+  [/스키장|스키,|눈썰매|스노우?파크/, () => [[[1, 2], '눈·스키']]], [/눈꽃|빙벽|얼음축제|빙어/, () => [[[1], '눈과 얼음']]], [/온천/, () => [[[12, 1, 2], '따뜻한 온천']]],
+  [/해수욕장|해변/, z => [[[7, 8], '해수욕'], [z === 'jeju' ? [5, 6, 9] : [5, 6, 9], '한적한 바다 산책']]],
+  [/동굴/, () => [[[7, 8], '시원한 동굴']]], [/계곡|폭포|워터파크/, (z, la) => [[[7, 8], '시원한 물놀이'], [BM_LEAF(z, la), '단풍']]],
+  [/해돋이|일출|해맞이/, () => [[[1], '새해 해돋이'], [[10], '맑은 해돋이']]],
+  [/수목원|식물원|정원|휴양림|숲/, (z, la) => [[[4, 5], '봄꽃과 신록'], [BM_LEAF(z, la), '단풍']]],
+  [/박물관|미술관|전시관|기념관|과학관|아쿠아리움|수족관|도서관/, () => [[[1, 2, 7, 8], '덥고 추운 때 실내 구경']]],
+  [/(국립|도립|군립)공원|[가-힣]{1,4}산(?=$|\s|\(|정상|둘레길|등산)|산봉우리|관광,명소 > 산(?![가-힣])|오름(?=$|\s)/, (z, la) => [[BM_LEAF(z, la), '단풍'], [z === 'mount' ? [5, 6] : [4, 5], '봄꽃과 신록']], /(부|울|마|군|익|서|아|안|오|논|경|양|일|용|예|괴|금)산(?=$|\s|\(|정상|둘레길)/],
+  [/향교|서원|고택|한옥|읍성|산성|고궁|궁(?=$|\s)|사찰|[가-힣]{2}사(?=$|\s|\()|암자/, (z, la) => [[BM_BLOOM(z), '봄꽃'], [BM_LEAF(z, la), '단풍']], /(회|공|본|지|역|행|기|의|교|감|검|판|강|박|천|이|인|식)사(?=$|\s|\()/],
+  [/등대|항구|[가-힣]항(?=$|\s)|> 섬|전망대|케이블카|출렁다리/, z => [[z === 'jeju' || z === 'south' ? [4, 5, 10] : [5, 9, 10], '맑은 전망']]]
+];
+const BM_SHOP = /^(음식점|카페|가정|서비스|의료|교육|금융|숙박|여행 > 숙박)|식당|국수|횟집|펜션|호텔|모텔|민박|카페/;
+// name = 적은 이름, info = { name, cat } (카카오 검색에서 온 이름·분류) → { list: [{m, why}], from }
+function bmRecs(name, lat, lng, info) {
+  const nm = `${name || ''} ${(info && info.name) || ''}`.trim(), cat = (info && info.cat) || '', flat = nm.replace(/\s/g, ''), z = bmZone(+lat, +lng), list = [];
+  let from = '';
+  const add = (m, why) => { if (!list.some(x => x.why === why || x.m.join() === m.join())) list.push({ m: m.slice(), why }); };
+  const sp = BM_SPOT.find(x => flat.includes(x.k));
+  if (sp) { sp.r.forEach(r => add(r.m, r.why)); from = `이름난 곳 '${sp.k}'의 제철`; }
+  if (!BM_SHOP.test(cat) && !BM_SHOP.test(nm)) for (const [re, f, no] of BM_WORD) {
+    const a = no ? nm.replace(new RegExp(no.source, 'g'), ' ') : nm, hit = re.exec(a) || re.exec(cat); if (!hit) continue;
+    if (!from) from = `'${hit[0].replace(/^.*> /, '').replace(/,$/, '').trim()}' 종류와 지역`;
+    f(z, +lat).forEach(([m, w]) => add(m, w));
+  }
+  add(BM_AIR[z], '걷기 좋은 날씨');
+  return { list: list.slice(0, 4), from: from || '장소의 특징을 알 수 없어 그 지역 날씨로' };
+}
+// 카카오 검색에서 온 분류 기억 · 없으면 이름으로 근처를 한 번 찾아봄 (2.5초 안에 답이 없으면 분류 없이)
+const bmInfo = new Map(), bmKey = (lat, lng) => (+lat).toFixed(5) + ',' + (+lng).toFixed(5);
+function bmNote(r) { if (r && r.place_name) bmInfo.set(bmKey(r.y, r.x), { name: r.place_name, cat: r.category_name || '' }); }
+function bmFind(name, lat, lng) {
+  const k = bmKey(lat, lng); if (bmInfo.has(k)) return Promise.resolve(bmInfo.get(k));
+  if (!name || name === '가고 싶은 곳' || /^-?[\d.]+[, ]/.test(name) || !(window.kakao && kakao.maps.services)) return Promise.resolve(null);
+  return new Promise(done => {
+    const t = setTimeout(() => done(null), 2500), fin = v => { clearTimeout(t); done(v); };
+    try {
+      const S = kakao.maps.services;
+      new S.Places().keywordSearch(name, (res, st) => {
+        if (st !== S.Status.OK || !res || !res.length) { if (st === S.Status.ZERO_RESULT) bmInfo.set(k, null); return fin(null); }
+        const r = res.find(x => dist(+lat, +lng, +x.y, +x.x) < 3000); const v = r ? { name: r.place_name, cat: r.category_name || '' } : null;
+        bmInfo.set(k, v); fin(v);
+      }, { location: new kakao.maps.LatLng(+lat, +lng), radius: 3000, size: 5 });
+    } catch (e) { fin(null); }
+  });
+}
+// ---------- 고르는 칸 (저장 창·✏️ 정보 고치기에서 같이 씀) ----------
+//   cur = 이미 고른 값(없으면 null), pre = true 면 첫째 추천을 미리 골라 둠 · get() = { m, why }
+function bmBox(el, rec, cur, pre, onChange) {
+  let sel = new Set(cur ? cur.m : pre ? rec.list[0].m : []), last = cur || !pre ? null : rec.list[0];
+  el.classList.add('bmBox');
+  el.innerHTML = '<div class="bmFrom"></div><div class="bmRec"></div><div class="bmM"></div><input class="bmWhy" maxlength="30" placeholder="좋은 까닭 한 줄 (예: 벚꽃, 단풍)">';
+  const q = c => el.querySelector(c), why = q('.bmWhy'); why.value = cur ? cur.why : last ? last.why : '';
+  const btn = (box, txt, on, fn, cls) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = txt; b.className = (cls || '') + (on ? ' on' : ''); b.setAttribute('aria-pressed', on ? 'true' : 'false'); b.onclick = fn; box.appendChild(b); };
+  const auto = () => !why.value.trim() || (last && why.value.trim() === last.why);   // 까닭을 직접 적었으면 건드리지 않음
+  const paint = () => {
+    q('.bmFrom').textContent = `💡 앱 추천 (${rec.from} 기준)`;
+    const R = q('.bmRec'), M = q('.bmM'); R.innerHTML = ''; M.innerHTML = '';
+    rec.list.forEach(r => btn(R, `${bmIco(r.m)} ${bmMon(r.m)} ${r.why}`, r.m.length === sel.size && r.m.every(n => sel.has(n)), () => { const a = auto(); sel = new Set(r.m); if (a) why.value = r.why; last = r; paint(); }));
+    for (let n = 1; n <= 12; n++) btn(M, `${n}월`, sel.has(n), () => { sel.has(n) ? sel.delete(n) : sel.add(n); if (last && auto() && !last.m.some(x => sel.has(x))) { why.value = ''; last = null; } paint(); });
+    btn(M, '연중 (언제든)', sel.size === 12, () => { const a = auto(); sel = new Set(sel.size === 12 ? [] : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]); if (a) why.value = ''; last = null; paint(); }, 'bmAll');
+    if (onChange) onChange(sel.size);
+  };
+  paint();
+  return { get: () => ({ m: [...sel].sort((a, b) => a - b), why: why.value.trim() }), setRec: r => { rec = r; paint(); } };
+}
+// 저장 창: 추천을 먼저 보여 주고, 사람이 그대로 두거나 바꿔서 [저장]을 눌러야 넣음 · 취소 = null
+async function bmAsk(name, lat, lng, cur, okTxt) {
+  if (bmAsk.busy) return null; bmAsk.busy = true;
+  try {
+    const rec = bmRecs(name, lat, lng, await bmFind(name, lat, lng));
+    return await new Promise(done => {
+      const bg = document.createElement('div'); bg.className = 'bmDlg';
+      bg.innerHTML = `<div class="bmCard" role="dialog" aria-modal="true"><b>🗓 '${esc(name)}' 가기 좋은 달</b><div class="bmHint">추천한 달을 미리 골라 두었습니다. 그대로 저장하거나, 달을 눌러 바꾸세요.</div><div data-b></div><div class="bmFoot"><button data-no>취소</button><button data-ok></button></div></div>`;
+      document.body.appendChild(bg);
+      const ok = bg.querySelector('[data-ok]'), box = bmBox(bg.querySelector('[data-b]'), rec, cur, true, n => { ok.disabled = !n; ok.textContent = n ? okTxt || '★ 저장' : '달을 골라 주세요'; });
+      const end = v => { bg.remove(); document.removeEventListener('keydown', kd, true); done(v); };
+      const kd = e => { if (e.key === 'Escape') { e.stopPropagation(); end(null); } else if (e.key === 'Enter' && !e.isComposing && e.target.classList && e.target.classList.contains('bmWhy') && !ok.disabled) { e.preventDefault(); e.stopPropagation(); end(box.get()); } };
+      document.addEventListener('keydown', kd, true);
+      ok.onclick = () => end(box.get()); bg.querySelector('[data-no]').onclick = () => end(null);
+      setTimeout(() => ok.focus(), 50);
+    });
+  } finally { bmAsk.busy = false; }
+}
+// ---------- 이번 달 좋은 곳만 보기 ----------
+if (!FLOAT) lsSet('kvt_bmf', '');   // 앱을 새로 열면 늘 모두 보이기
+const bmF = () => { const v = lsGet('kvt_bmf'); return v === 'now' ? new Date().getMonth() + 1 : +v || 0; };
+const bmPass = sh => { const f = bmF(); if (!f) return true; const b = bmOf(sh); return !!b && b.m.includes(f); };
+function bmPaint() {
+  const v = lsGet('kvt_bmf') || '', n = new Date().getMonth() + 1, b = $('bmNow'), s = $('bmSel'); if (!b) return;
+  b.textContent = `🗓 이번 달(${n}월) 좋은 곳`; b.classList.toggle('on', v === 'now'); b.setAttribute('aria-pressed', v === 'now' ? 'true' : 'false');
+  if (!s.options.length) s.innerHTML = '<option value="">다른 달…</option>' + Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${i + 1}월</option>`).join('');
+  s.value = v === 'now' ? '' : v; s.classList.toggle('on', !!s.value);
+}
+function bmFilter(v, quiet) {
+  lsSet('kvt_bmf', v || ''); bmPaint(); rebuildShotMarkers();
+  const f = bmF(); if (quiet) return;
+  if (!f) { toast('🗓 모든 달의 점을 다시 보입니다'); return; }
+  const a = shots.filter(sh => bmPass(sh) && isFinite(sh.lat) && isFinite(sh.lng) && (!ctyF() || areaOf(sh.lat, sh.lng) === ctyF()));
+  if (!a.length) { toast(`🗓 ${f}월이 좋은 달로 적힌 곳이 아직 없습니다 · 한 번 더 누르면 모두 보입니다`); return; }
+  const b = map.getBounds && map.getBounds();
+  if (b && !a.some(x => b.contains(new google.maps.LatLng(+x.lat, +x.lng)))) fitMiddle(a.map(x => [+x.lat, +x.lng]), `${f}월 좋은 곳`);
+  toast(`🗓 ${f}월에 좋은 곳 ${a.length}곳만 보입니다 (꺼 둔 레이어 포함) · 한 번 더 누르면 모두 보입니다`);
+}
+if ($('bmNow')) {
+  $('bmNow').onclick = () => bmFilter(lsGet('kvt_bmf') ? '' : 'now');
+  $('bmSel').onchange = () => bmFilter($('bmSel').value);
+  $('bmBulk').onclick = () => bmBulk().catch(e => { console.warn(e); toast('🗓 추천 목록을 열지 못했습니다: ' + e.message); });
+  bmPaint();
+}
+if (FLOAT) window.addEventListener('storage', e => { if (e.key === 'kvt_bmf' && window.__fRedraw) window.__fRedraw(); });
+// ---------- 이미 넣은 곳: 추천 목록을 먼저 보고, 체크한 것만 저장 ----------
+async function bmBulk() {
+  const todo = v => shots.filter(sh => (v ? isVid(sh) : sh.want && !isVid(sh)) && !bmOf(sh) && isFinite(sh.lat) && isFinite(sh.lng));
+  const A = todo(false), B = todo(true);
+  if (!A.length && !B.length) { toast('🗓 좋은 달을 아직 안 적은 곳이 없습니다'); return; }
+  const bg = document.createElement('div'); bg.className = 'bmDlg';
+  bg.innerHTML = `<div class="bmCard bmWide" role="dialog" aria-modal="true"><b>🗓 저장한 곳의 좋은 달 추천</b><div class="bmHint">아직 아무것도 저장하지 않았습니다. 맞는 것만 체크하고, 다르면 [바꾸기]로 고치세요.</div>
+    <div class="bmTop"><label><input type="checkbox" data-all> 모두 고르기</label>${B.length ? `<label><input type="checkbox" data-v${A.length ? '' : ' checked'}> 🎬·🎵 점도 보기 (${B.length}곳)</label>` : ''}</div>
+    <div class="bmList"></div><div class="bmFoot"><button data-no>닫기</button><button data-ok disabled>고른 곳 저장</button></div></div>`;
+  document.body.appendChild(bg);
+  const q = s => bg.querySelector(s), rows = new Map(), box = q('.bmList'); let open = true;
+  const shown = () => A.concat(q('[data-v]') && q('[data-v]').checked ? B : []);
+  const count = () => { const n = shown().filter(sh => rows.get(sh).ck.checked).length; q('[data-ok]').disabled = !n; q('[data-ok]').textContent = n ? `고른 ${n}곳 저장` : '고른 곳 저장'; q('[data-all]').checked = !!n && n === shown().filter(sh => rows.get(sh).v).length; };
+  const queue = [];
+  const draw = () => {
+    box.innerHTML = '';
+    shown().forEach(sh => {
+      let r = rows.get(sh);
+      if (!r) {
+        const d = document.createElement('div'); d.className = 'bmRow';
+        d.innerHTML = `<label><input type="checkbox" disabled><span><b>${esc(sh.memo || '이름 없는 곳')}</b><small>찾는 중…</small></span></label><button type="button" disabled>바꾸기</button>`;
+        r = { d, ck: d.querySelector('input'), tx: d.querySelector('small'), bt: d.querySelector('button'), v: null }; rows.set(sh, r); queue.push(sh);
+        r.ck.onchange = count;
+        r.bt.onclick = async () => { const v = await bmAsk(sh.memo || '이름 없는 곳', sh.lat, sh.lng, r.v, '이 달로'); if (!v) return; r.v = v; r.tx.textContent = tagTxt(bmTagOf(v)); r.ck.checked = true; count(); };
+      }
+      box.appendChild(r.d);
+    });
+    count(); for (let i = 0; i < 4; i++) work();
+  };
+  const work = async () => { while (open && queue.length) { const sh = queue.shift(), r = rows.get(sh), x = bmRecs(sh.memo, sh.lat, sh.lng, await bmFind(sh.memo, sh.lat, sh.lng)); r.v = x.list[0]; r.tx.textContent = `${tagTxt(bmTagOf(r.v))}${/^장소의/.test(x.from) ? ' (지역 날씨로만 추천)' : ''}`; r.ck.disabled = r.bt.disabled = false; count(); } };
+  const end = () => { open = false; bg.remove(); };
+  q('[data-all]').onchange = e => { const on = e.target.checked; shown().forEach(sh => { const r = rows.get(sh); if (r.v) r.ck.checked = on; }); count(); };
+  if (q('[data-v]')) q('[data-v]').onchange = draw;
+  q('[data-no]').onclick = end;
+  q('[data-ok]').onclick = async () => {
+    const pick = shown().filter(sh => rows.get(sh).ck.checked && shots.includes(sh)), Ls = new Set(); let vid = false; end();
+    pick.forEach(sh => { bmSet(sh, rows.get(sh).v); if (isVid(sh)) { sh.mt = Date.now(); vid = true; } Ls.add((shotLayer(sh) || layers[0]).id); });
+    await saveShots(); Ls.forEach(markLayer); if (vid) gsDirty();
+    toast(`🗓 ${pick.length}곳에 좋은 달을 넣었습니다`);
+  };
+  draw();
+}
+const bmTagOf = v => { const o = {}; bmSet(o, v); return tagsOf(o)[0] || ''; };
 
 </script>
 </body>
